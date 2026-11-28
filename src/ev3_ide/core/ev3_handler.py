@@ -180,7 +180,7 @@ class SFTPWorker(QObject):
     process_finished = Signal(int)
     notification = Signal(dict)
 
-    finish_compilation = Signal()
+    finish_compilation = Signal(bool)
     compiler_output = Signal(dict)
 
     def __init__(self, sftp):
@@ -443,6 +443,7 @@ class SFTPWorker(QObject):
             self.notification.emit({"type": "error", "title": "Cannot rename", "message": f"Cannot rename '{old_name}' to '{new_name}': {e}"})
 
     def compile_file(self, remote_source_path):
+        success = False
         try:
             if not self.is_connected():
                 return
@@ -466,11 +467,12 @@ class SFTPWorker(QObject):
                 self.sftp.put(local_output_path, remote_output_path)
                 self.sftp.chmod(remote_output_path, 0o755)
                 self.list_dir(posixpath.dirname(remote_output_path))
+                success = True
         except Exception as e:
             self.notification.emit({"type": "error", "title": "Compilation failed", "message": str(e)})
         finally:
             self.is_compiling = False
-            self.finish_compilation.emit()
+            self.finish_compilation.emit(success)
 
 
 class EV3Handler(QObject):
@@ -490,7 +492,7 @@ class EV3Handler(QObject):
     process_finished = Signal(int)
     notification = Signal(dict)
 
-    finish_compilation = Signal()
+    finish_compilation = Signal(bool)
     compiler_output = Signal(dict)
 
     def __init__(self):

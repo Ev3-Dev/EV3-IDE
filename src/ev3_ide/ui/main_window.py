@@ -84,6 +84,8 @@ class MainWindow(QMainWindow):
         self.setObjectName("main_window")
         self.setMinimumSize(700, 450)
 
+        self._pending_run_path = None
+
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
@@ -177,12 +179,17 @@ class MainWindow(QMainWindow):
         tab = self.editor_tabs.current_tab()
         if tab is None:
             return
-        if not (tab.path.lower().endswith(".py") or tab.executable):
+        if not (tab.path.lower().endswith(".py") or tab.executable or tab.path.lower().endswith(".cpp")):
             return
         if tab.save_in_progress:
             return
         self.save_current_file()
-        self.ev3_handler.run_program(tab.path)
+        if tab.path.lower().endswith(".py") or tab.executable:
+            self._pending_run_path = None
+            self.ev3_handler.run_program(tab.path)
+        else:
+            self._pending_run_path = tab.path + ".out"
+            self.ev3_handler.compile_file(tab.path)
 
     def run_program(self, path):
         self.ev3_handler.run_program(path)
@@ -216,7 +223,7 @@ class MainWindow(QMainWindow):
         self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(False)
         self.ev3_handler.compile_file(tab.path)
 
-    def handle_finish_compilation(self):
+    def handle_finish_compilation(self, success):
         if self.editor_tabs.get_opened_paths():
             tab = self.editor_tabs.current_tab()
             self.title_bar.update_toolbar(tab)
@@ -225,6 +232,11 @@ class MainWindow(QMainWindow):
             self.title_bar.run_button.setEnabled(False)
             self.title_bar.compile_button.setEnabled(False)
         self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(True)
+        if self._pending_run_path:
+            target_path = self._pending_run_path
+            self._pending_run_path = None
+            if success:
+                self.ev3_handler.run_program(target_path)
 
     # Code-Editor-Logik
     def handle_left_clicked(self, data):

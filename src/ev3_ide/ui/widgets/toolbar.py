@@ -210,8 +210,8 @@ class IDETitleBar(QWidget):
             return
         self.save_button.setEnabled(tab.editable)
         is_python = tab.path.lower().endswith(".py")
-        self.run_button.setEnabled(is_python or tab.executable)
         is_cpp = tab.path.lower().endswith(".cpp")
+        self.run_button.setEnabled(is_python or tab.executable or is_cpp)
         self.compile_button.setEnabled(is_cpp)
 
     def _on_run_button_clicked(self):
