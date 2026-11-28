@@ -20,6 +20,8 @@ class ProcessWorker(QObject):
     process_finished = Signal(int)
     notification = Signal(dict)
 
+    PID_FILE = "/tmp/ev3_ide_current.pid"
+
     def __init__(self, ssh):
         super().__init__()
         self.ssh = ssh
@@ -28,12 +30,16 @@ class ProcessWorker(QObject):
         self.stop_event = threading.Event()
         self.channel = None
         self._stop_requested = False
+
     def start_process(self, remote_path):
         self.queue.put(("start", remote_path))
+
     def stop_process(self):
         self.queue.put(("stop", None))
+
     def stop(self):
         self.stop_event.set()
+
     def run(self):
         while not self.stop_event.is_set():
             try:
@@ -49,6 +55,7 @@ class ProcessWorker(QObject):
         if self.channel:
             self.channel.close()
             self.channel = None
+
     def _start_process(self, remote_path):
         if self.channel and not self.channel.exit_status_ready():
             self.notification.emit({"type": "error", "title": "Cannot run", "message": "Another program is already running"})
@@ -57,19 +64,33 @@ class ProcessWorker(QObject):
             if not self.transport or not self.transport.is_active():
                 self.notification.emit({"type": "error", "title": "Cannot run", "message": "Lost connection to EV3"})
                 return
+            while not self.queue.empty():
+                try:
+                    self.queue.get_nowait()
+                except queue.Empty:
+                    break
             self.channel = self.transport.open_session()
             if remote_path.lower().endswith(".py"):
                 # command = f"python3 {shlex.quote(remote_path)}"
-                command = f"brickrun -r -- python3 -u {shlex.quote(remote_path)}"
+                target_cmd = f"brickrun -r -- python3 -u {shlex.quote(remote_path)}"
             else:
                 # command = f"exec {shlex.quote(remote_path)}"
-                command = f"brickrun -r -- {shlex.quote(remote_path)}"
+                target_cmd = f"brickrun -r -- {shlex.quote(remote_path)}"
+            command = (
+                f"sh -c '"
+                f"rm -f {self.PID_FILE}; "
+                f"echo $$ > {self.PID_FILE}; "
+                f"trap \"rm -f {self.PID_FILE}\" EXIT INT TERM; "
+                f"{target_cmd}"
+                f"'"
+            )
+            self.start_output.emit()
             self.channel.exec_command(command)
             self._stop_requested = False
-            self.start_output.emit()
         except Exception as e:
             self.notification.emit({"type": "error", "title": "Cannot run", "message": f"Couldn't start program: {e}"})
             self.channel = None
+
     def _check_output(self):
         if not self.channel:
             return
@@ -103,16 +124,34 @@ class ProcessWorker(QObject):
                 self.channel.close()
                 self.channel = None
             self.process_finished.emit(-1)
+
     def _stop_process(self):
-        if not self.channel:
+        if self._stop_requested:
             return
-        if self.channel.exit_status_ready():
+        if not self.channel or self.channel.exit_status_ready():
             return
+        self._stop_requested = True
         try:
-            self.channel.send("\x03")
-            self.notification.emit({"type": "error", "title": "Cannot run", "message": "Programm wurde zum Beenden aufgefordert."})
+            kill_channel = self.transport.open_session()
+            cleanup_cmd = (
+                f"if [ -f {self.PID_FILE} ]; then "
+                f"  SH_PID=$(cat {self.PID_FILE}); "
+                f"  BRICK_PID=$(pgrep -P $SH_PID); "
+                f"  if [ -n \"$BRICK_PID\" ]; then "
+                f"    pkill -15 -P $BRICK_PID 2>/dev/null; kill -15 $BRICK_PID 2>/dev/null; "
+                f"    sleep 0.4; "
+                f"    pkill -9 -P $BRICK_PID 2>/dev/null; kill -9 $BRICK_PID 2>/dev/null; "
+                f"  fi; "
+                f"  kill -9 $SH_PID 2>/dev/null; "
+                f"  rm -f {self.PID_FILE}; "
+                f"fi; "
+                # f"for m in /sys/class/tacho-motor/motor*/command; do echo reset > \"$m\" 2>/dev/null; done"
+            )
+            kill_channel.exec_command(cleanup_cmd)
+            kill_channel.recv_exit_status()
+            kill_channel.close()
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot run", "message": f"Programm konnte nicht beendet werden: {e}"})
+            self.notification.emit({"type": "error", "title": "Stop error", "message": f"Couldn't stop program: {e}"})
 
 
 class Compiler:
@@ -283,20 +322,6 @@ class SFTPWorker(QObject):
                 self.battery_updated.emit(values)
         except Exception as e:
             self.notification.emit({"type": "error", "title": "Cannot check battery", "message": f"An unknown error occurred while trying to check the battery percentage state."})
-
-    def run_file(self, path, run_mode):
-        if not self.is_connected():
-            return
-        if run_mode == "python":
-            command = f"python3 {path}"
-        elif run_mode == "execute":
-            command = path
-        else:
-            self.notification.emit({"type": "error", "title": "Cannot run file", "message": f"Unknown run mode: {run_mode}"})
-            return
-        print(f"Running: {command}")
-
-        # hier später SSH-Ausführung
 
     def create_file(self, name):
         ret, message = self.validate_name(name)
@@ -593,11 +618,6 @@ class EV3Handler(QObject):
         if self._worker is None:
             return
         self._worker.enqueue(self._worker.compile_file, path)
-
-    def run_file(self, path, run_mode):
-        if self._worker is None:
-            return
-        self._worker.enqueue(self._worker.run_file, path, run_mode)
 
     def run_program(self, remote_path):
         if not self._process_worker:

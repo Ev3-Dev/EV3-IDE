@@ -209,6 +209,8 @@ class MainWindow(QMainWindow):
         if tab.save_in_progress:
             return
         self.save_current_file()
+        # self.title_bar.compile_button.setEnabled(False)
+        # self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(False)
         self.ev3_handler.compile_file(tab.path)
 
     # Code-Editor-Logik

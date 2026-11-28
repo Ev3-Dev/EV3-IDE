@@ -146,7 +146,7 @@ class IDETitleBar(QWidget):
         self.save_action = QShortcut(QKeySequence("Ctrl+S"), self)
         self.save_action.activated.connect(self.save_requested)
         self.save_button.clicked.connect(self.save_requested)
-        self.run_button.clicked.connect(self.run_requested)
+        self.run_button.clicked.connect(self._on_run_button_clicked)
         self.compile_button.clicked.connect(self.compile_requested)
 
         self.save_button.setEnabled(False)
@@ -214,18 +214,23 @@ class IDETitleBar(QWidget):
         is_cpp = tab.path.lower().endswith(".cpp")
         self.compile_button.setEnabled(is_cpp)
 
+    def _on_run_button_clicked(self):
+        if self.is_running:
+            self.run_button.setEnabled(False)
+            self.stop_requested.emit()
+        else:
+            self.run_requested.emit()
+
     def switch_to_stop_button(self):
         self.is_running = True
         self.run_button.setEnabled(True)
         self.run_button.setText("Stop")
         self.run_button.setIcon(QIcon(resource_path("ui/icons/run-right-click-disabled.svg")))
-        self.run_button.clicked.connect(self.stop_requested)
 
     def switch_to_run_button(self):
         self.is_running = False
         self.run_button.setText("Run")
         self.run_button.setIcon(QIcon(resource_path("ui/icons/run.svg")))
-        self.run_button.clicked.connect(self.run_requested)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self.ev3_frame and event.type() == QEvent.Type.MouseButtonPress:
