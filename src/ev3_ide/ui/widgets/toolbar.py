@@ -68,7 +68,7 @@ class IDETitleBar(QWidget):
         self.run_button.setIconSize(QSize(18, 18))
         self.run_button.setIcon(QIcon(resource_path("ui/icons/run.svg")))
 
-        self.compile_button = QPushButton("Compile ")
+        self.compile_button = QPushButton(" Compile ")
         self.compile_button.setObjectName("compile_button")
         self.compile_button.setFixedSize(90, 30)
         self.compile_button.setIconSize(QSize(20, 20))
@@ -221,16 +221,23 @@ class IDETitleBar(QWidget):
         else:
             self.run_requested.emit()
 
+    def _update_run_button_style(self, set_stop):
+        self.run_button.setProperty("stop", set_stop)
+        self.run_button.style().unpolish(self.run_button)
+        self.run_button.style().polish(self.run_button)
+
     def switch_to_stop_button(self):
         self.is_running = True
         self.run_button.setEnabled(True)
         self.run_button.setText("Stop")
-        self.run_button.setIcon(QIcon(resource_path("ui/icons/run-right-click-disabled.svg")))
+        self.run_button.setIcon(QIcon(resource_path("ui/icons/stop.svg")))
+        self._update_run_button_style(True)
 
     def switch_to_run_button(self):
         self.is_running = False
         self.run_button.setText("Run")
         self.run_button.setIcon(QIcon(resource_path("ui/icons/run.svg")))
+        self._update_run_button_style(False)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self.ev3_frame and event.type() == QEvent.Type.MouseButtonPress:

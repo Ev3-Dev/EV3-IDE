@@ -40,6 +40,20 @@ QPushButton#save_button:disabled, QPushButton#run_button:disabled, QPushButton#c
     background-color: #2d3033;
 }
 
+QPushButton#run_button[stop="true"] {
+    background-color: #603036;
+    color: #d4d4d4;
+}
+
+QPushButton#run_button[stop="true"]:hover {
+    background-color: #70383f;
+}
+
+QPushButton#run_button[stop="true"]:disabled {
+    color: gray;
+    background-color: #2d3033;
+}
+
 QFrame#ev3_frame {
     border: 1px solid #3c444a;
     border-radius: 6px;
