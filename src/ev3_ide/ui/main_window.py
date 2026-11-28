@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
         self.ev3_handler.file_deleted.connect(self.handle_file_deleted)
         self.ev3_handler.directory_deleted.connect(self.handle_directory_deleted)
         self.ev3_handler.renamed.connect(self.handle_renamed)
+        self.ev3_handler.finish_compilation.connect(self.handle_finish_compilation)
         self.ev3_handler.compiler_output.connect(self.bottom_tabs.console.process_compiler_output)
 
         self.ev3_handler.start_output.connect(self.handle_start_output)
@@ -199,6 +200,8 @@ class MainWindow(QMainWindow):
 
     def compile_path(self, path):
         self.bottom_tabs.console.clear()
+        self.title_bar.compile_button.setEnabled(False)
+        self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(False)
         self.ev3_handler.compile_file(path)
 
     def compile_current_file(self):
@@ -209,9 +212,19 @@ class MainWindow(QMainWindow):
         if tab.save_in_progress:
             return
         self.save_current_file()
-        # self.title_bar.compile_button.setEnabled(False)
-        # self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(False)
+        self.title_bar.compile_button.setEnabled(False)
+        self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(False)
         self.ev3_handler.compile_file(tab.path)
+
+    def handle_finish_compilation(self):
+        if self.editor_tabs.get_opened_paths():
+            tab = self.editor_tabs.current_tab()
+            self.title_bar.update_toolbar(tab)
+        else:
+            self.title_bar.save_button.setEnabled(False)
+            self.title_bar.run_button.setEnabled(False)
+            self.title_bar.compile_button.setEnabled(False)
+        self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(True)
 
     # Code-Editor-Logik
     def handle_left_clicked(self, data):

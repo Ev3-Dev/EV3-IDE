@@ -180,6 +180,7 @@ class SFTPWorker(QObject):
     process_finished = Signal(int)
     notification = Signal(dict)
 
+    finish_compilation = Signal()
     compiler_output = Signal(dict)
 
     def __init__(self, sftp):
@@ -189,6 +190,7 @@ class SFTPWorker(QObject):
         self.compiler = Compiler()
         self.stop_event = threading.Event()
         self.current_path = "/home/robot"
+        self.is_compiling = False
 
     def enqueue(self, function, *args):
         self.queue.put((function, args))
@@ -441,9 +443,12 @@ class SFTPWorker(QObject):
             self.notification.emit({"type": "error", "title": "Cannot rename", "message": f"Cannot rename '{old_name}' to '{new_name}': {e}"})
 
     def compile_file(self, remote_source_path):
-        if not self.is_connected():
-            return
         try:
+            if not self.is_connected():
+                return
+            if self.is_compiling:
+                return
+            self.is_compiling = True
             with tempfile.TemporaryDirectory() as temp_dir:
                 filename = posixpath.basename(remote_source_path)
                 local_source_path = os.path.join(temp_dir, filename)
@@ -463,6 +468,9 @@ class SFTPWorker(QObject):
                 self.list_dir(posixpath.dirname(remote_output_path))
         except Exception as e:
             self.notification.emit({"type": "error", "title": "Compilation failed", "message": str(e)})
+        finally:
+            self.is_compiling = False
+            self.finish_compilation.emit()
 
 
 class EV3Handler(QObject):
@@ -482,6 +490,7 @@ class EV3Handler(QObject):
     process_finished = Signal(int)
     notification = Signal(dict)
 
+    finish_compilation = Signal()
     compiler_output = Signal(dict)
 
     def __init__(self):
@@ -544,6 +553,7 @@ class EV3Handler(QObject):
         self._worker.file_deleted.connect(self.file_deleted)
         self._worker.directory_deleted.connect(self.directory_deleted)
         self._worker.renamed.connect(self.renamed)
+        self._worker.finish_compilation.connect(self.finish_compilation)
         self._worker.compiler_output.connect(self.compiler_output)
 
         self._worker_thread = threading.Thread(target=self._worker.run, daemon=True)
