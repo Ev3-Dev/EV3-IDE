@@ -57,8 +57,10 @@ class RightClickMenu(QFrame):
         self.compile_button = QPushButton(" Compile")
         self.compile_button.setObjectName("combo_item")
         self.compile_button.setFixedHeight(26)
-        compile_icon = QIcon(resource_path("ui/icons/compile.svg"))
-        self.compile_button.setIcon(compile_icon)
+        self.compile_icon = QIcon()
+        self.compile_icon.addPixmap(QPixmap(resource_path("ui/icons/compile.svg")), QIcon.Mode.Normal, QIcon.State.Off)
+        self.compile_icon.addPixmap(QPixmap(resource_path("ui/icons/compile-disabled.svg")), QIcon.Mode.Disabled, QIcon.State.Off)
+        self.compile_button.setIcon(self.compile_icon)
         self.compile_button.setIconSize(QSize(20, 20))
 
         # Rename
