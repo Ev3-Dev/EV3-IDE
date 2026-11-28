@@ -189,6 +189,8 @@ class MainWindow(QMainWindow):
             self.ev3_handler.run_program(tab.path)
         else:
             self._pending_run_path = tab.path + ".out"
+            self.title_bar.compile_button.setEnabled(False)
+            self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(False)
             self.ev3_handler.compile_file(tab.path)
 
     def run_program(self, path):
@@ -224,19 +226,17 @@ class MainWindow(QMainWindow):
         self.ev3_handler.compile_file(tab.path)
 
     def handle_finish_compilation(self, success):
-        if self.editor_tabs.get_opened_paths():
-            tab = self.editor_tabs.current_tab()
-            self.title_bar.update_toolbar(tab)
-        else:
-            self.title_bar.save_button.setEnabled(False)
-            self.title_bar.run_button.setEnabled(False)
-            self.title_bar.compile_button.setEnabled(False)
-        self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(True)
         if self._pending_run_path:
             target_path = self._pending_run_path
             self._pending_run_path = None
             if success:
                 self.ev3_handler.run_program(target_path)
+            else:
+                self.update_toolbar_fallback()
+                self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(True)
+        else:
+            self.update_toolbar_fallback()
+            self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(True)
 
     # Code-Editor-Logik
     def handle_left_clicked(self, data):
@@ -300,6 +300,15 @@ class MainWindow(QMainWindow):
     def handle_process_finished(self, exit_code):
         self.bottom_tabs.console.append_line(f"\nProcess finished with exit code {exit_code}", "success" if exit_code == 0 else "error")
         self.title_bar.switch_to_run_button()
+        self.update_toolbar_fallback()
+        self.left_sidebar.files_widget.right_click_menu.run_button.setEnabled(True)
+        self.left_sidebar.files_widget.right_click_menu.compile_button.setEnabled(True)
+
+    def update_toolbar(self):
+        tab = self.editor_tabs.current_tab()
+        self.title_bar.update_toolbar(tab)
+
+    def update_toolbar_fallback(self):
         if self.editor_tabs.get_opened_paths():
             tab = self.editor_tabs.current_tab()
             self.title_bar.update_toolbar(tab)
@@ -307,11 +316,6 @@ class MainWindow(QMainWindow):
             self.title_bar.save_button.setEnabled(False)
             self.title_bar.run_button.setEnabled(False)
             self.title_bar.compile_button.setEnabled(False)
-        self.left_sidebar.files_widget.right_click_menu.run_button.setEnabled(True)
-
-    def update_toolbar(self):
-        tab = self.editor_tabs.current_tab()
-        self.title_bar.update_toolbar(tab)
 
     def handle_ev3_connected(self):
         self.title_bar.set_connection_state("• Connected")

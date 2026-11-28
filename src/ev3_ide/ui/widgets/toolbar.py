@@ -145,6 +145,8 @@ class IDETitleBar(QWidget):
         # Shortcuts
         self.save_action = QShortcut(QKeySequence("Ctrl+S"), self)
         self.save_action.activated.connect(self.save_requested)
+        self.stop_action = QShortcut(QKeySequence("Ctrl+Q"), self)
+        self.stop_action.activated.connect(self.stop_requested)
         self.save_button.clicked.connect(self.save_requested)
         self.run_button.clicked.connect(self._on_run_button_clicked)
         self.compile_button.clicked.connect(self.compile_requested)
