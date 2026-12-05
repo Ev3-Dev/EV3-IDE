@@ -285,6 +285,8 @@ class MainWindow(QMainWindow):
 
     def handle_renamed(self, old_path, new_path):
         self.editor_tabs.update_open_tabs(old_path, new_path)
+        index, tab = self.editor_tabs.find_tab(new_path)
+        self.title_bar.update_toolbar(tab)
 
     def handle_notification(self, data):
         self.notification_manager.show(notification_type=data["type"], title=data["title"], message=data["message"])

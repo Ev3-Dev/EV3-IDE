@@ -186,6 +186,7 @@ class Compiler:
             "-Wl,--gc-sections",
             "-Wl,--start-group",
             "-lev3dev",
+            "-lev3_gui",
             "-llvgl",
             "-lgcc",
             "-lgcc_eh",
