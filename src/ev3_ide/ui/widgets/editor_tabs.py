@@ -1,5 +1,5 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget, QMessageBox
-from PySide6.QtCore import Signal, QSize
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget
+from PySide6.QtCore import Signal, QSize, QEventLoop, QTimer
 from PySide6.QtGui import QIcon, QShortcut, QKeySequence
 import posixpath
 
@@ -190,17 +190,44 @@ class EditorTabs(QTabWidget):
             if not tab.modified:
                 continue
             if tab.save_in_progress:
+                if not self._wait_until_saved(tab):
+                    return False
                 continue
+            self.setCurrentIndex(index)
             dialog = SaveChangesDialog(tab.name, self)
             dialog.exec()
             result = dialog.get_result()
             if result == "cancel":
                 return False
-            if result == "discard":
+            elif result == "discard":
                 continue
-            if result == "save":
-                return False
+            elif result == "save":
+                tab.save_in_progress = True
+                self.save_requested.emit(tab.path, tab.editor.toPlainText())
+                if not self._wait_until_saved(tab):
+                    return False
         return True
+
+    def _wait_until_saved(self, tab: EditorTab) -> bool:
+        loop = QEventLoop(self)
+        timed_out = False
+        def on_timeout():
+            nonlocal timed_out
+            timed_out = True
+            loop.quit()
+        check_timer = QTimer(self)
+        check_timer.setInterval(30)
+        check_timer.timeout.connect(lambda: loop.quit() if not tab.save_in_progress else None)
+        check_timer.start()
+        timeout_timer = QTimer(self)
+        timeout_timer.setSingleShot(True)
+        timeout_timer.setInterval(8000)
+        timeout_timer.timeout.connect(on_timeout)
+        timeout_timer.start()
+        loop.exec()
+        check_timer.stop()
+        timeout_timer.stop()
+        return (not timed_out) and (not tab.modified)
 
     def close_tab(self, index):
         if self.pending_close_path is not None:

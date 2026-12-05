@@ -629,7 +629,7 @@ class EV3Handler(QObject):
             if path == protected_path or path.startswith(protected_path + "/"):
                 self.notification.emit({"type": "error", "title": "Cannot save file", "message": f"File '{posixpath.basename(path)}' is protected.\nYou cannot edit this file."})
                 return
-        print(f"Saving file: {path} with content: {content}")
+        # print(f"Saving file: {path} with content: {content}")
         self._worker.enqueue(self._worker.write_file, path, content)
 
     def write_file(self, path, content):

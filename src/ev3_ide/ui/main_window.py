@@ -450,8 +450,8 @@ class MainWindow(QMainWindow):
             self.notification_manager.reposition(False)
 
     def closeEvent(self, event):
-        self.ev3_handler.stop()
         if self.editor_tabs.can_close_all_tabs():
+            self.ev3_handler.stop()
             event.accept()
         else:
             event.ignore()
