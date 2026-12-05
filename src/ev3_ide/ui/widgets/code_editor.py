@@ -85,7 +85,7 @@ class CodeEditor(QPlainTextEdit):
             self.highlighter = None
         if suffix == ".py":
             self.highlighter = PythonHighlighter(self.document())
-        elif suffix == ".cpp":
+        elif suffix in [".cpp", ".hpp", ".c", ".h"]:
             self.highlighter = CppHighlighter(self.document())
 
     @classmethod
