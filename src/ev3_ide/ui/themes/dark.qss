@@ -194,6 +194,51 @@ QWidget#line_number_area {
     background-color: #1e1f22;
 }
 
+QScrollBar:vertical {
+    background: transparent;
+    width: 12px;
+    margin: 0px;
+}
+QScrollBar::handle:vertical {
+    background: rgba(121, 121, 121, 0.4);
+    min-height: 28px;
+    border-radius: 4px;
+    margin: 2px;
+}
+QScrollBar::handle:vertical:hover {
+    background: rgba(150, 150, 150, 0.65);
+}
+QScrollBar::handle:vertical:pressed {
+    background: rgba(180, 180, 180, 0.85);
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: none;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 12px;
+    margin: 0px;
+}
+QScrollBar::handle:horizontal {
+    background: rgba(121, 121, 121, 0.4);
+    min-width: 28px;
+    border-radius: 4px;
+    margin: 2px;
+}
+QScrollBar::handle:horizontal:hover {
+    background: rgba(150, 150, 150, 0.65);
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    width: 0px;
+}
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
+    background: none;
+}
+
 /* -------- Bottom-Tab-Leiste -------- */
 
 QTabWidget#bottom_tabs QTabBar {

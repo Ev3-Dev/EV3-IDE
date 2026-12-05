@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ev3_ide.core.resources import resource_path
 from ev3_ide.ui.widgets.syntax_highlighters.python_highlighter import PythonHighlighter
+from ev3_ide.ui.widgets.syntax_highlighters.cpp_highlighter import CppHighlighter
 
 
 class LineNumberArea(QWidget):
@@ -84,6 +85,8 @@ class CodeEditor(QPlainTextEdit):
             self.highlighter = None
         if suffix == ".py":
             self.highlighter = PythonHighlighter(self.document())
+        elif suffix == ".cpp":
+            self.highlighter = CppHighlighter(self.document())
 
     @classmethod
     def create_font_from_ttf(cls, ttf_path, size=10):
