@@ -156,10 +156,43 @@ class ProcessWorker(QObject):
 
 class Compiler:
     def compile(self, source_path, output_path):
-        command = [resource_path("core/compiler/arm-toolchain/bin/arm-none-linux-gnueabi-g++.exe"), source_path, "-o", output_path]
-        # command = ["C:/Program Files (x86)/CodeSourcery/Sourcery G++ Lite/bin/arm-none-linux-gnueabi-g++.exe", source_path, "-o", output_path]
+        compiler_exe = resource_path("core/compiler/toolchain/bin/arm-unknown-linux-gnueabi-g++.exe")
+        env = os.environ.copy()
+        env["PATH"] = os.path.dirname(compiler_exe) + os.pathsep + env.get("PATH", "")
+        include_dir = resource_path("core/compiler/sdk/include")
+        lib_dir = resource_path("core/compiler/sdk/lib")
+        lvgl_dir = resource_path("core/compiler/sdk/include/lvgl")
+        lvgl_src = resource_path("core/compiler/sdk/include/lvgl/src")
+        command = [
+            compiler_exe,
+            "-std=c++17",
+            "-mcpu=arm926ej-s",
+            "-mtune=arm926ej-s",
+            "-mfloat-abi=soft",
+            "-O2",
+            "-s",
+            "-ffunction-sections",
+            "-fdata-sections",
+            "-pthread",
+            "-static-libstdc++",
+            "-static-libgcc",
+            f"-I{include_dir}",
+            f"-I{lvgl_dir}",
+            f"-I{lvgl_src}",
+            f"-L{lib_dir}",
+            source_path,
+            "-o",
+            output_path,
+            "-Wl,--gc-sections",
+            "-Wl,--start-group",
+            "-lev3dev",
+            "-llvgl",
+            "-lgcc",
+            "-lgcc_eh",
+            "-Wl,--end-group",
+        ]
         try:
-            result = subprocess.run(command, capture_output=True, text=True)
+            result = subprocess.run(command, env=env, capture_output=True, text=True)
             return {"success": result.returncode == 0, "stdout": result.stdout, "stderr": result.stderr, "returncode": result.returncode}
         except Exception as e:
             return {"success": False, "stdout": "", "stderr": str(e), "returncode": -1}
