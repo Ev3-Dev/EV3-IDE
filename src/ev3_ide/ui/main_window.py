@@ -84,6 +84,7 @@ class MainWindow(QMainWindow):
         self.setObjectName("main_window")
         self.setMinimumSize(700, 450)
 
+        self.ev3_connected = False
         self._pending_run_path = None
 
         central = QWidget()
@@ -151,12 +152,12 @@ class MainWindow(QMainWindow):
         self.ev3_handler.start_output.connect(self.handle_start_output)
         self.ev3_handler.output_received.connect(self.handle_output)
         self.ev3_handler.process_finished.connect(self.handle_process_finished)
+        self.ev3_handler.file_write_failed.connect(self.handle_file_write_failed)
 
         self.editor_tabs.save_requested.connect(self.ev3_handler.save_file)
         self.editor_tabs.currentChanged.connect(self.update_toolbar)
 
         self.left_sidebar.item_clicked.connect(self.handle_left_clicked)
-        self.left_sidebar.item_right_clicked.connect(self.handle_right_clicked)
         self.left_sidebar.back_requested.connect(self.handle_files_widget_back)
         self.left_sidebar.home_requested.connect(self.handle_files_home)
         self.left_sidebar.refresh_requested.connect(self.handle_files_refresh)
@@ -248,9 +249,6 @@ class MainWindow(QMainWindow):
         else:
             self.ev3_handler.list_dir(data["path"])
 
-    def handle_right_clicked(self, data):
-        pass
-
     def open_editor_tab(self, data):
         self.editor_tabs.handle_file_content(data)
 
@@ -325,9 +323,21 @@ class MainWindow(QMainWindow):
         self.bottom_tabs.terminal.setReadOnly(False)
 
     def handle_ev3_disconnected(self):
+        if not self.ev3_connected:
+            return
+        self.ev3_connected = False
+        self.ev3_handler.stop()
+        self.editor_tabs.reset_pending_states()
         self.title_bar.set_connection_state("• Disconnected")
         self.left_sidebar.files_widget.ev3_disconnected()
         self.bottom_tabs.terminal.setReadOnly(True)
+        self.notification_manager.show("EV3 Disconnected", "Connection to the EV3 was lost.", "warning")
+
+    def handle_file_write_failed(self, remote_path):
+        index, tab = self.editor_tabs.find_tab(remote_path)
+        if tab is not None:
+            tab.save_in_progress = False
+            print(tab.editor.toPlainText())
 
     def close_popups(self):
         self.left_sidebar.dropdown.popup.hide()

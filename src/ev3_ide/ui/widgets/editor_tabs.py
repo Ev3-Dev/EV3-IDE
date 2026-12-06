@@ -135,6 +135,12 @@ class EditorTabs(QTabWidget):
                 return index, tab
         return None, None
 
+    def reset_pending_states(self):
+        for index in range(self.count()):
+            tab = self.widget(index)
+            if isinstance(tab, EditorTab):
+                tab.save_in_progress = False
+
     def mark_tab_modified(self, tab):
         if not tab.editable:
             return

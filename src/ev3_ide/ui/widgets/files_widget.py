@@ -32,7 +32,6 @@ class SmoothScrollArea(QScrollArea):
 
 class FilesWidget(QWidget):
     item_clicked = Signal(dict)
-    item_right_clicked = Signal(dict)
     back_requested = Signal()
     home_requested = Signal()
     refresh_requested = Signal()

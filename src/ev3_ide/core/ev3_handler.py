@@ -19,6 +19,7 @@ class ProcessWorker(QObject):
     output_received = Signal(str)
     process_finished = Signal(int)
     notification = Signal(dict)
+    disconnected = Signal()
 
     PID_FILE = "/tmp/ev3_ide_current.pid"
 
@@ -30,6 +31,17 @@ class ProcessWorker(QObject):
         self.stop_event = threading.Event()
         self.channel = None
         self._stop_requested = False
+        self._disconnect_emitted = False
+
+    def is_connected(self):
+        return self.transport is not None and self.transport.is_active()
+
+    def _check_disconnect(self, exc=None):
+        is_lost = (not self.is_connected()) or isinstance(exc, (paramiko.SSHException, EOFError, TimeoutError, OSError))
+        if is_lost and not self._disconnect_emitted:
+            self._disconnect_emitted = True
+            self.disconnected.emit()
+        return is_lost
 
     def start_process(self, remote_path):
         self.queue.put(("start", remote_path))
@@ -43,6 +55,9 @@ class ProcessWorker(QObject):
     def run(self):
         while not self.stop_event.is_set():
             try:
+                if not self.is_connected():
+                    self._check_disconnect()
+                    break
                 task, data = self.queue.get(timeout=0.05)
                 if task == "start":
                     self._start_process(data)
@@ -51,14 +66,21 @@ class ProcessWorker(QObject):
             except queue.Empty:
                 pass
             self._check_output()
-        self._stop_process()
+        if self.is_connected():
+            self._stop_process()
         if self.channel:
-            self.channel.close()
+            try:
+                self.channel.close()
+            except Exception:
+                pass
             self.channel = None
 
     def _start_process(self, remote_path):
         if self.channel and not self.channel.exit_status_ready():
             self.notification.emit({"type": "error", "title": "Cannot run", "message": "Another program is already running"})
+            return
+        if not self.is_connected():
+            self._check_disconnect()
             return
         try:
             if not self.transport or not self.transport.is_active():
@@ -88,7 +110,8 @@ class ProcessWorker(QObject):
             self.channel.exec_command(command)
             self._stop_requested = False
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot run", "message": f"Couldn't start program: {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot run", "message": f"Couldn't start program: {e}"})
             self.channel = None
 
     def _check_output(self):
@@ -117,11 +140,17 @@ class ProcessWorker(QObject):
                         self.output_received.emit(data.decode("utf-8", errors="replace"))
                 self.channel.close()
                 self.channel = None
+                if not self.is_connected():
+                    self._check_disconnect()
                 self.process_finished.emit(exit_code)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Execution error", "message": f"An error occurred during execution: {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Execution error", "message": f"An error occurred during execution: {e}"})
             if self.channel:
-                self.channel.close()
+                try:
+                    self.channel.close()
+                except Exception:
+                    pass
                 self.channel = None
             self.process_finished.emit(-1)
 
@@ -131,6 +160,11 @@ class ProcessWorker(QObject):
         if not self.channel or self.channel.exit_status_ready():
             return
         self._stop_requested = True
+        if not self.is_connected():
+            self._check_disconnect()
+            self.channel = None
+            self.process_finished.emit(-1)
+            return
         try:
             kill_channel = self.transport.open_session()
             cleanup_cmd = (
@@ -151,7 +185,8 @@ class ProcessWorker(QObject):
             kill_channel.recv_exit_status()
             kill_channel.close()
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Stop error", "message": f"Couldn't stop program: {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Stop error", "message": f"Couldn't stop program: {e}"})
 
 
 class Compiler:
@@ -203,6 +238,7 @@ class SFTPWorker(QObject):
     directory_updated = Signal(list)
     file_loaded = Signal(dict)
     file_written = Signal(str)
+    file_write_failed = Signal(str)
     battery_updated = Signal(dict)
     file_created = Signal(str)
     directory_created = Signal(str)
@@ -217,6 +253,8 @@ class SFTPWorker(QObject):
     finish_compilation = Signal(bool)
     compiler_output = Signal(dict)
 
+    disconnected = Signal()
+
     def __init__(self, sftp):
         super().__init__()
         self.sftp = sftp
@@ -225,12 +263,26 @@ class SFTPWorker(QObject):
         self.stop_event = threading.Event()
         self.current_path = "/home/robot"
         self.is_compiling = False
+        self._disconnect_emitted = False
 
     def enqueue(self, function, *args):
         self.queue.put((function, args))
 
     def is_connected(self):
-        return self.sftp is not None
+        if self.sftp is None:
+            return False
+        channel = self.sftp.get_channel()
+        if channel is None or channel.closed:
+            return False
+        transport = channel.get_transport()
+        return transport is not None and transport.is_active()
+
+    def _check_disconnect(self, exc=None) -> bool:
+        is_lost = (not self.is_connected()) or isinstance(exc, (paramiko.SSHException, EOFError, TimeoutError, OSError))
+        if is_lost and not self._disconnect_emitted:
+            self._disconnect_emitted = True
+            self.disconnected.emit()
+        return is_lost
 
     def run(self):
         self.get_battery()
@@ -283,6 +335,7 @@ class SFTPWorker(QObject):
 
     def list_dir(self, path):
         if not self.is_connected():
+            self._check_disconnect()
             return
         try:
             self.current_path = path
@@ -302,11 +355,13 @@ class SFTPWorker(QObject):
                 })
             self.directory_updated.emit(result)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot list directory", "message": str(e)})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot list directory", "message": str(e)})
 
     def get_file(self, data):
         path = data["path"]
         if not self.is_connected():
+            self._check_disconnect()
             return
         try:
             with self.sftp.open(path, "rb") as file:
@@ -323,17 +378,22 @@ class SFTPWorker(QObject):
         except UnicodeDecodeError:
             self.notification.emit({"type": "error", "title": "Cannot open file", "message": f"File '{posixpath.basename(path)}' is not a UTF-8 encoded file."})
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot open file", "message": f"An unknown error occurred while trying to open file '{posixpath.basename(path)}'."})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot open file", "message": f"An unknown error occurred while trying to open file '{posixpath.basename(path)}'."})
 
     def write_file(self, path, content):
         if not self.is_connected():
+            self._check_disconnect()
+            self.file_write_failed.emit(path)
             return
         try:
             with self.sftp.open(path, "w") as file:
                 file.write(content)
             self.file_written.emit(path)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot overwrite file", "message": f"An unknown error occurred while trying to overwrite file '{posixpath.basename(path)}'."})
+            self.file_write_failed.emit(path)
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot overwrite file", "message": f"Couldn't overwrite file '{posixpath.basename(path)}': {e}"})
 
     def go_back(self):
         self.list_dir(posixpath.dirname(self.current_path))
@@ -346,6 +406,7 @@ class SFTPWorker(QObject):
 
     def get_battery(self):
         if not self.is_connected():
+            self._check_disconnect()
             return
         try:
             with self.sftp.open("/sys/class/power_supply/lego-ev3-battery/uevent", "rb") as file:
@@ -357,7 +418,8 @@ class SFTPWorker(QObject):
                         values[key] = value
                 self.battery_updated.emit(values)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot check battery", "message": f"An unknown error occurred while trying to check the battery percentage state."})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot check battery", "message": f"An unknown error occurred while trying to check the battery percentage state."})
 
     def create_file(self, name):
         ret, message = self.validate_name(name)
@@ -366,6 +428,7 @@ class SFTPWorker(QObject):
             return
         path = posixpath.join(self.current_path, name)
         if not self.is_connected():
+            self._check_disconnect()
             return
         if self._is_protected(path):
             self.notification.emit({"type": "error", "title": "Cannot create file", "message": f"File '{posixpath.basename(path)}' is protected."})
@@ -376,7 +439,8 @@ class SFTPWorker(QObject):
             self.file_created.emit(path)
             self.list_dir(self.current_path)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot create file", "message": f"Cannot create file '{posixpath.basename(path)}': {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot create file", "message": f"Cannot create file '{posixpath.basename(path)}': {e}"})
 
     def create_directory(self, name):
         ret, message = self.validate_name(name)
@@ -385,6 +449,7 @@ class SFTPWorker(QObject):
             return
         path = posixpath.join(self.current_path, name)
         if not self.is_connected():
+            self._check_disconnect()
             return
         if self._is_protected(path):
             self.notification.emit({"type": "error", "title": "Cannot create directory", "message": f"Directory '{posixpath.basename(path)}' is protected."})
@@ -394,10 +459,12 @@ class SFTPWorker(QObject):
             self.directory_created.emit(path)
             self.list_dir(self.current_path)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot create directory", "message": f"Cannot create directory '{posixpath.basename(path)}': {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot create directory", "message": f"Cannot create directory '{posixpath.basename(path)}': {e}"})
 
     def delete_file(self, path):
         if not self.is_connected():
+            self._check_disconnect()
             return
         if self._is_protected(path):
             self.notification.emit({"type": "error", "title": "Cannot delete file", "message": f"File '{posixpath.basename(path)}' is protected."})
@@ -407,7 +474,8 @@ class SFTPWorker(QObject):
             self.file_deleted.emit(path)
             self.list_dir(self.current_path)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot delete file", "message": f"Cannot delete file '{posixpath.basename(path)}': {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot delete file", "message": f"Cannot delete file '{posixpath.basename(path)}': {e}"})
 
     def _remove_directory_recursive(self, path):
         for entry in self.sftp.listdir_attr(path):
@@ -422,6 +490,7 @@ class SFTPWorker(QObject):
 
     def delete_directory(self, path):
         if not self.is_connected():
+            self._check_disconnect()
             return
         if self._is_protected(path):
             self.notification.emit({"type": "error", "title": "Cannot delete directory", "message": f"Directory '{posixpath.basename(path)}' is protected."})
@@ -434,10 +503,12 @@ class SFTPWorker(QObject):
             self.directory_deleted.emit(path)
             self.list_dir(self.current_path)
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot delete directory", "message": f"Cannot delete directory '{posixpath.basename(path)}'.\nDetails: {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot delete directory", "message": f"Cannot delete directory '{posixpath.basename(path)}'.\nDetails: {e}"})
 
     def rename(self, old_path, new_path, old_name, new_name):
         if not self.is_connected():
+            self._check_disconnect()
             return
         old_path = posixpath.normpath(old_path)
         new_path = posixpath.normpath(new_path)
@@ -474,12 +545,14 @@ class SFTPWorker(QObject):
             self.renamed.emit(old_path, new_path)
             self.list_dir(posixpath.dirname(old_path))
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Cannot rename", "message": f"Cannot rename '{old_name}' to '{new_name}': {e}"})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Cannot rename", "message": f"Cannot rename '{old_name}' to '{new_name}': {e}"})
 
     def compile_file(self, remote_source_path):
         success = False
         try:
             if not self.is_connected():
+                self._check_disconnect()
                 return
             if self.is_compiling:
                 return
@@ -503,7 +576,8 @@ class SFTPWorker(QObject):
                 self.list_dir(posixpath.dirname(remote_output_path))
                 success = True
         except Exception as e:
-            self.notification.emit({"type": "error", "title": "Compilation failed", "message": str(e)})
+            if not self._check_disconnect(e):
+                self.notification.emit({"type": "error", "title": "Compilation failed", "message": str(e)})
         finally:
             self.is_compiling = False
             self.finish_compilation.emit(success)
@@ -516,6 +590,7 @@ class EV3Handler(QObject):
     directory_updated = Signal(list)
     file_loaded = Signal(dict)
     file_written = Signal(str)
+    file_write_failed = Signal(str)
     battery_updated = Signal(dict)
     file_deleted = Signal(str)
     directory_deleted = Signal(str)
@@ -582,6 +657,7 @@ class EV3Handler(QObject):
         self._worker.directory_updated.connect(self.directory_updated)
         self._worker.file_loaded.connect(self.file_loaded)
         self._worker.file_written.connect(self.file_written)
+        self._worker.file_write_failed.connect(self.file_write_failed)
         self._worker.battery_updated.connect(self.battery_updated)
         self._worker.output_received.connect(self.output_received)
         self._worker.process_finished.connect(self.process_finished)
@@ -591,6 +667,7 @@ class EV3Handler(QObject):
         self._worker.renamed.connect(self.renamed)
         self._worker.finish_compilation.connect(self.finish_compilation)
         self._worker.compiler_output.connect(self.compiler_output)
+        self._worker.disconnected.connect(self.ev3_disconnected)
 
         self._worker_thread = threading.Thread(target=self._worker.run, daemon=True)
 
@@ -604,6 +681,7 @@ class EV3Handler(QObject):
         self._process_worker.output_received.connect(self.output_received)
         self._process_worker.process_finished.connect(self.process_finished)
         self._process_worker.notification.connect(self.notification)
+        self._process_worker.disconnected.connect(self.ev3_disconnected)
 
         self._process_thread = threading.Thread(target=self._process_worker.run, daemon=True)
         self._process_thread.start()
@@ -690,8 +768,22 @@ class EV3Handler(QObject):
         self._worker.enqueue(self._worker.refresh)
 
     def stop(self):
+        self._stop_event.set()
         if self._worker is not None:
             self._worker.stop()
+        if self._process_worker is not None:
+            self._process_worker.stop()
+        for thread in [self.session_thread, self._worker_thread, self._process_thread]:
+            if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+                thread.join(timeout=1.0)
         if self._ssh is not None:
-            self._ssh.close()
+            try:
+                self._ssh.close()
+            except Exception:
+                pass
             self._ssh = None
+        self._sftp = None
+        self._shell = None
+        self._worker = None
+        self._process_worker = None
+        self._terminal_worker = None

@@ -72,7 +72,6 @@ class LeftSidebar(QFrame):
         self.index_changed(0)
 
         self.files_widget.item_clicked.connect(self.item_clicked)
-        self.files_widget.item_right_clicked.connect(self.item_right_clicked)
         self.files_widget.back_requested.connect(self.back_requested)
         self.files_widget.home_requested.connect(self.home_requested)
         self.files_widget.refresh_requested.connect(self.refresh_requested)
