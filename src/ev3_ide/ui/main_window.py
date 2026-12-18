@@ -168,12 +168,16 @@ class MainWindow(QMainWindow):
         self.left_sidebar.rename_requested.connect(self.handle_rename)
         self.left_sidebar.run_requested.connect(self.run_program)
         self.left_sidebar.compile_requested.connect(self.compile_path)
+        self.left_sidebar.install_requested.connect(self.test)
 
         # Shortcuts
         self.title_bar.run_requested.connect(self.run_current_file)
         self.title_bar.save_requested.connect(self.save_current_file)
         self.title_bar.compile_requested.connect(self.compile_current_file)
         self.title_bar.stop_requested.connect(self.ev3_handler.stop_program)
+
+    def test(self):
+        self.editor_tabs.open_doc_tab()
 
     # Shortcut-Funktionen
     def run_current_file(self):

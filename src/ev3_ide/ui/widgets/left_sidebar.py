@@ -19,6 +19,7 @@ class LeftSidebar(QFrame):
     rename_requested = Signal(str, str, str, str)
     run_requested = Signal(str)
     compile_requested = Signal(str)
+    install_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -46,6 +47,7 @@ class LeftSidebar(QFrame):
         self.files_widget.create_directory_requested.connect(self.create_directory_requested)
         self.ev3_view = QWidget()
         self.lib_manager = LibManager()
+        self.lib_manager.install_requested.connect(self.install_requested)
 
         page_container_layout = QHBoxLayout()
         page_container_layout.setContentsMargins(0, 0, 0, 0)

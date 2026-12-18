@@ -239,6 +239,13 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
     background: none;
 }
 
+QTextBrowser#documentation_browser {
+    border: 1px solid #191a1c;
+    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
+    outline: none;
+}
+
 /* -------- Bottom-Tab-Leiste -------- */
 
 QTabWidget#bottom_tabs QTabBar {

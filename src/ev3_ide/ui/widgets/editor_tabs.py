@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget, QTextBrowser
 from PySide6.QtCore import Signal, QSize, QEventLoop, QTimer
 from PySide6.QtGui import QIcon, QShortcut, QKeySequence
 import posixpath
@@ -41,6 +41,25 @@ class EditorTab(QWidget):
             self.mark_unsaved.emit()
 
 
+class DocumentationTab(QWidget):
+    def __init__(self, title, html_path):
+        super().__init__()
+        self.name = title
+        self.browser = QTextBrowser()
+        self.browser.setObjectName("documentation_browser")
+        self.browser.setOpenExternalLinks(True)
+        with open(html_path, "r", encoding="utf-8") as file:
+            html = file.read()
+        css_path = resource_path("ui/documentation/style.css")
+        with open(css_path, "r", encoding="utf-8") as file:
+            css = file.read()
+        html = html.replace("</head>", f"<style>{css}</style></head>")
+        self.browser.setHtml(html)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.browser)
+
+
 class EditorTabs(QTabWidget):
     save_requested = Signal(str, str)
 
@@ -73,6 +92,13 @@ class EditorTabs(QTabWidget):
         self.setTabToolTip(index, tab.path)
         if not tab.editable:
             self.setTabIcon(index, QIcon(resource_path("ui/icons/lock.svg")))
+        self.setCurrentIndex(index)
+
+    def open_doc_tab(self):
+        tab = DocumentationTab("Ev3dev.h", resource_path("ui/documentation/ev3dev.html"))
+        index = self.addTab(tab, "Ev3dev.h")
+        self.setTabToolTip(index, "Ev3dev.h")
+        self.setTabIcon(index, QIcon(resource_path("ui/icons/documentation.svg")))
         self.setCurrentIndex(index)
 
     def handle_file_content(self, data):
@@ -142,6 +168,8 @@ class EditorTabs(QTabWidget):
                 tab.save_in_progress = False
 
     def mark_tab_modified(self, tab):
+        if not isinstance(tab, EditorTab):
+            return
         if not tab.editable:
             return
         index = self.indexOf(tab)

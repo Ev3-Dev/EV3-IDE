@@ -2,7 +2,7 @@ from PySide6.QtWidgets import QFrame, QVBoxLayout, QListWidget, QPushButton, QLa
 from PySide6.QtCore import Signal, Qt
 
 class LibManager(QWidget):
-    install_requested = Signal(str)  # Lib-Name
+    install_requested = Signal()  # Lib-Name
 
     def __init__(self):
         super().__init__()
@@ -28,7 +28,4 @@ class LibManager(QWidget):
             self.lib_list.addItem(QListWidgetItem(lib))
 
     def _on_install(self):
-        print("Installing...")
-        item = self.lib_list.currentItem()
-        if item:
-            self.install_requested.emit(item.text())
+        self.install_requested.emit()

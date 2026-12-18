@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<style>
+body { background-color: #1e1f22; color: #d4d4d4; font-family: 'Segoe UI'; }
+p, li, td, th, pre, div { color: #d4d4d4; }
+pre { background-color: #2b2d30; margin: 0px; padding: 0px; font-family: 'JetBrains Mono NL'; }
+</style>
+<meta charset="utf-8">
+<title>ev3dev.h - C++ Documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body bgcolor="#1e1f22" text="#d4d4d4" link="#4fa8ff" vlink="#4fa8ff" style="background-color:#1e1f22;color:#d4d4d4;">
+
+<a name="top"></a>
+<h1>ev3dev.h &ndash; C++ Documentation</h1>
+<p class="subtitle">Control motors, sensors, LEDs, buttons, sound and the display of the LEGO&reg; MINDSTORMS&reg; EV3 with the <code>ev3dev-lang-cpp</code> library.</p>
+
+<p>
+<code>ev3dev.h</code> is a thin C++ wrapper around the <i>sysfs</i> interface of the ev3dev Linux kernel.
+Every motor, sensor or LED is represented by a small C++ class. Reading or writing a property of such an object
+reads or writes a file below <code>/sys/class/</code> on the brick. This documentation shows how to use these classes
+and lists every important method.
+</p>
+
+<!-- ======================================================================= -->
+<h2>Chapters</h2>
+
+<table class="toc" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="40">#</th><th width="190">Chapter</th><th>What you will find there</th></tr>
+<tr><td class="tocnum">1</td><td><a href="#quickstart">C++ API Examples</a></td><td>Header, namespace, motors and sensors in C++ code</td></tr>
+<tr><td class="tocnum">2</td><td><a href="#concepts">Core Concepts</a></td><td>Ports, attributes, setters and getters, <code>do_set_mode</code>, error checking</td></tr>
+<tr><td class="tocnum">3</td><td><a href="#motors">Motors</a></td><td>Run commands, speed, position, stop actions, waiting for a motor, all methods</td></tr>
+<tr><td class="tocnum">4</td><td><a href="#sensors">Sensors</a></td><td>Common <code>sensor</code> interface plus
+<a href="#touch">Touch</a>, <a href="#color">Color</a>, <a href="#ultrasonic">Ultrasonic</a>, <a href="#gyro">Gyro</a>,
+<a href="#infrared">Infrared</a>, <a href="#soundsensor">Sound</a>, <a href="#light">Light</a>, <a href="#i2c">I2C</a></td></tr>
+<tr><td class="tocnum">5</td><td><a href="#leds">LEDs</a></td><td>Brick LEDs, colors, blinking, triggers</td></tr>
+<tr><td class="tocnum">6</td><td><a href="#buttons">Buttons</a></td><td>Polling and callbacks for the six brick buttons</td></tr>
+<tr><td class="tocnum">7</td><td><a href="#sound">Sound</a></td><td>Beeps, tones, melodies, WAV files, speech</td></tr>
+<tr><td class="tocnum">8</td><td><a href="#lcd">LCD</a></td><td>Access to the display frame buffer</td></tr>
+<tr><td class="tocnum">9</td><td><a href="#battery">Battery</a></td><td>Voltage and current via <code>power_supply</code></td></tr>
+<tr><td class="tocnum">10</td><td><a href="#remote">Remote Control</a></td><td>Using the IR remote with callbacks</td></tr>
+<tr><td class="tocnum">11</td><td><a href="#lowlevel">Low-Level Classes</a></td><td><code>device</code>, <code>dc_motor</code>, <code>servo_motor</code>, <code>lego_port</code></td></tr>
+<tr><td class="tocnum">12</td><td><a href="#constants">Constants Reference</a></td><td>Ports, commands, stop actions, sensor modes</td></tr>
+</table>
+
+
+<!-- ======================================================================= -->
+<a name="quickstart"></a>
+<h2>1. C++ API Examples</h2>
+
+<h3>1.1 Header and namespace</h3>
+<p>Include <code>ev3dev.h</code> and use the <code>ev3dev</code> namespace. The following snippet configures a large motor on port B:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">main.cpp</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="pp">#include</span> <span class="str">"ev3dev.h"</span>
+
+<span class="kw">using namespace</span> <span class="ty">ev3dev</span>;
+
+<span class="kw">int</span> <span class="fn">main</span>() {
+    <span class="ty">large_motor</span> m(<span class="cn">OUTPUT_B</span>);
+
+    m.<span class="fn">set_speed_sp</span>(m.<span class="fn">count_per_rot</span>());   <span class="cm">// 360 counts/s = 1 rotation per second</span>
+    m.<span class="fn">set_time_sp</span>(<span class="num">2000</span>);                  <span class="cm">// run for 2000 ms</span>
+    m.<span class="fn">set_stop_action</span>(<span class="ty">motor</span>::<span class="cn">stop_action_brake</span>);
+    m.<span class="fn">set_command</span>(<span class="ty">motor</span>::<span class="cn">command_run_timed</span>);
+
+    <span class="kw">return</span> <span class="num">0</span>;
+}</pre></td></tr>
+</table>
+
+<p>Note that <code>set_command(...)</code> returns immediately. The motor keeps running in the background, even if your program ends.
+See <a href="#motor-wait">Waiting for a motor</a> to block until the movement is finished.</p>
+
+<h3>1.2 Reading a sensor</h3>
+<p>This program waits until a touch sensor on port 1 is pressed and then beeps:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="pp">#include</span> <span class="str">"ev3dev.h"</span>
+<span class="pp">#include</span> <span class="str">&lt;chrono&gt;</span>
+<span class="pp">#include</span> <span class="str">&lt;iostream&gt;</span>
+<span class="pp">#include</span> <span class="str">&lt;thread&gt;</span>
+
+<span class="kw">using namespace</span> <span class="ty">ev3dev</span>;
+
+<span class="kw">int</span> <span class="fn">main</span>() {
+    <span class="ty">touch_sensor</span> touch(<span class="cn">INPUT_1</span>);
+
+    <span class="kw">if</span> (!touch.<span class="fn">connected</span>()) {
+        <span class="ty">std</span>::cerr &lt;&lt; <span class="str">"No touch sensor found on port 1"</span> &lt;&lt; <span class="ty">std</span>::endl;
+        <span class="kw">return</span> <span class="num">1</span>;
+    }
+
+    <span class="kw">while</span> (!touch.<span class="fn">is_pressed</span>()) {
+        <span class="ty">std</span>::this_thread::<span class="fn">sleep_for</span>(<span class="ty">std</span>::chrono::<span class="fn">milliseconds</span>(<span class="num">20</span>));
+    }
+
+    <span class="ty">sound</span>::<span class="fn">beep</span>();
+    <span class="kw">return</span> <span class="num">0</span>;
+}</pre></td></tr>
+</table>
+
+<h3>1.3 Combining APIs</h3>
+<p>A tiny robot behavior: drive forward until an obstacle is closer than 15&nbsp;cm, then stop. The back button aborts the program.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="pp">#include</span> <span class="str">"ev3dev.h"</span>
+<span class="pp">#include</span> <span class="str">&lt;chrono&gt;</span>
+<span class="pp">#include</span> <span class="str">&lt;thread&gt;</span>
+
+<span class="kw">using namespace</span> <span class="ty">ev3dev</span>;
+
+<span class="kw">int</span> <span class="fn">main</span>() {
+    <span class="ty">large_motor</span>      left(<span class="cn">OUTPUT_B</span>), right(<span class="cn">OUTPUT_C</span>);
+    <span class="ty">ultrasonic_sensor</span> eyes(<span class="cn">INPUT_4</span>);
+
+    left.<span class="fn">set_speed_sp</span>(<span class="num">500</span>).<span class="fn">set_stop_action</span>(<span class="ty">motor</span>::<span class="cn">stop_action_brake</span>);
+    right.<span class="fn">set_speed_sp</span>(<span class="num">500</span>).<span class="fn">set_stop_action</span>(<span class="ty">motor</span>::<span class="cn">stop_action_brake</span>);
+
+    left.<span class="fn">run_forever</span>();
+    right.<span class="fn">run_forever</span>();
+
+    <span class="kw">while</span> (!<span class="ty">button</span>::back.<span class="fn">pressed</span>() &amp;&amp; eyes.<span class="fn">distance_centimeters</span>() &gt; <span class="num">15</span>) {
+        <span class="ty">std</span>::this_thread::<span class="fn">sleep_for</span>(<span class="ty">std</span>::chrono::<span class="fn">milliseconds</span>(<span class="num">50</span>));
+    }
+
+    left.<span class="fn">stop</span>();
+    right.<span class="fn">stop</span>();
+    <span class="kw">return</span> <span class="num">0</span>;
+}</pre></td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="concepts"></a>
+<h2>2. Core Concepts</h2>
+
+<h3>2.1 Namespace and header</h3>
+<p>Everything lives in the namespace <code>ev3dev</code>. Include <code>ev3dev.h</code> and either write <code>ev3dev::motor</code> or use
+<code>using namespace ev3dev;</code>. The header uses <code>#pragma once</code>, so including it more than once is fine.</p>
+
+<h3>2.2 Ports</h3>
+<p>Motors, sensors and LEDs are identified by a port constant of type <code>address_type</code> (a <code>std::string</code>):</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="35%">Constant</th><th>Meaning</th></tr>
+<tr><td><code>OUTPUT_A</code>, <code>OUTPUT_B</code>, <code>OUTPUT_C</code>, <code>OUTPUT_D</code></td><td>Motor ports on top of the brick</td></tr>
+<tr><td><code>INPUT_1</code> ... <code>INPUT_4</code></td><td>Sensor ports on the bottom of the brick</td></tr>
+<tr><td><code>OUTPUT_AUTO</code></td><td>Use the first motor that is found, whatever the port</td></tr>
+<tr><td><code>INPUT_AUTO</code></td><td>Use the first matching sensor that is found, whatever the port</td></tr>
+</table>
+<p>Sensor classes default to <code>INPUT_AUTO</code>, so <code>touch_sensor t;</code> works as long as there is exactly one touch sensor.</p>
+
+<h3>2.3 Attributes: getters and setters</h3>
+<p>Each sysfs attribute becomes a getter and, if it is writable, a setter with the prefix <code>set_</code>:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">int</span> speed = m.<span class="fn">speed_sp</span>();   <span class="cm">// getter: reads speed_sp</span>
+m.<span class="fn">set_speed_sp</span>(<span class="num">400</span>);         <span class="cm">// setter: writes speed_sp</span></pre></td></tr>
+</table>
+
+<p>Setters return a reference to the object, so you can <b>chain</b> them:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre>m.<span class="fn">set_speed_sp</span>(<span class="num">400</span>).<span class="fn">set_position_sp</span>(<span class="num">180</span>).<span class="fn">set_stop_action</span>(<span class="ty">motor</span>::<span class="cn">stop_action_hold</span>);
+m.<span class="fn">run_to_rel_pos</span>();</pre></td></tr>
+</table>
+
+<p>Attributes ending in <code>_sp</code> are <b>setpoints</b>: they describe what the next command should do. They only take effect when a command is sent
+(exception: <code>run_direct</code>).</p>
+
+<h3>2.4 Sensor modes and <code>do_set_mode</code></h3>
+<p>A sensor has to be in the right <i>mode</i> to deliver a value. All convenience methods of the sensor classes (for example
+<code>reflected_light_intensity()</code>) take an optional parameter <code>bool do_set_mode = true</code>. With <code>true</code> the method
+switches the mode first. Switching a mode takes some time, so in a fast loop you should switch once and then pass <code>false</code>:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">color_sensor</span> cs(<span class="cn">INPUT_2</span>);
+cs.<span class="fn">set_mode</span>(<span class="ty">color_sensor</span>::<span class="cn">mode_col_reflect</span>);   <span class="cm">// switch once ...</span>
+
+<span class="kw">for</span> (;;) {
+    <span class="kw">int</span> v = cs.<span class="fn">reflected_light_intensity</span>(<span class="kw">false</span>);  <span class="cm">// ... then read fast</span>
+    <span class="cm">// ...</span>
+}</pre></td></tr>
+</table>
+
+<h3>2.5 Checking connections</h3>
+<p>The constructors never throw. If no matching device exists, the object is simply not connected, and every read returns an invalid value (often <code>0</code>).
+Always check <code>connected()</code> at program start:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">medium_motor</span> arm(<span class="cn">OUTPUT_A</span>);
+<span class="kw">if</span> (!arm.<span class="fn">connected</span>()) {
+    <span class="ty">std</span>::cerr &lt;&lt; <span class="str">"Medium motor on port A is missing!\n"</span>;
+    <span class="kw">return</span> <span class="num">1</span>;
+}</pre></td></tr>
+</table>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#d19a66"></td><td class="notebody" bgcolor="#2a2d33"><b>Note:</b> Motor commands are <b>non-blocking</b>. Your program must wait or poll itself if it needs to know when a movement has finished.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="motors"></a>
+<h2>3. Motors</h2>
+
+<p>The class <code>motor</code> controls tacho motors, i.e. motors with a built-in rotary encoder. Use the specialized classes where possible:</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="30%">Class</th><th>Description</th></tr>
+<tr><td><code>large_motor</code></td><td>EV3 large servo motor (driver <code>lego-ev3-l-motor</code>), max. speed about 1050 counts/s</td></tr>
+<tr><td><code>medium_motor</code></td><td>EV3 medium servo motor (driver <code>lego-ev3-m-motor</code>), max. speed about 1560 counts/s</td></tr>
+<tr><td><code>motor</code></td><td>Generic base class. Also usable directly, e.g. <code>motor m(OUTPUT_A);</code></td></tr>
+</table>
+
+<h3>3.1 Run commands</h3>
+<p>Configure the setpoints first, then send a command.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; the five ways to run a motor</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">large_motor</span> m(<span class="cn">OUTPUT_A</span>);
+m.<span class="fn">set_speed_sp</span>(<span class="num">500</span>);                     <span class="cm">// counts per second (negative = reverse)</span>
+
+<span class="cm">// 1) run forever until stop() is called</span>
+m.<span class="fn">run_forever</span>();
+
+<span class="cm">// 2) run for a fixed time</span>
+m.<span class="fn">set_time_sp</span>(<span class="num">1500</span>).<span class="fn">run_timed</span>();
+
+<span class="cm">// 3) turn by a number of degrees relative to the current position</span>
+m.<span class="fn">set_position_sp</span>(<span class="num">360</span>).<span class="fn">run_to_rel_pos</span>();
+
+<span class="cm">// 4) go to an absolute encoder position</span>
+m.<span class="fn">set_position_sp</span>(<span class="num">0</span>).<span class="fn">run_to_abs_pos</span>();
+
+<span class="cm">// 5) direct duty cycle control, takes effect immediately</span>
+m.<span class="fn">set_duty_cycle_sp</span>(<span class="num">60</span>).<span class="fn">run_direct</span>();
+m.<span class="fn">set_duty_cycle_sp</span>(-<span class="num">30</span>);                <span class="cm">// changes direction at once</span>
+
+m.<span class="fn">stop</span>();</pre></td></tr>
+</table>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#d19a66"></td><td class="notebody" bgcolor="#2a2d33"><b>Note:</b> For <code>run_to_abs_pos</code> and <code>run_to_rel_pos</code> the sign of <code>speed_sp</code> is ignored.
+The direction is determined by the target position. A negative <code>position_sp</code> in relative mode turns backwards.</td></tr>
+</table>
+
+<h3>3.2 Stop actions</h3>
+<p>The stop action decides what happens when a movement ends or <code>stop()</code> is called:</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="35%">Constant</th><th>Behavior</th></tr>
+<tr><td><code>motor::stop_action_coast</code></td><td>Power is removed, the motor rolls out freely.</td></tr>
+<tr><td><code>motor::stop_action_brake</code></td><td>Power is removed and the motor terminals are shorted. The motor stops quickly.</td></tr>
+<tr><td><code>motor::stop_action_hold</code></td><td>The motor actively holds its position and pushes back against outside forces.</td></tr>
+</table>
+
+<h3>3.3 Converting units</h3>
+<p>Speed and position are given in <i>tacho counts</i>. For LEGO motors one rotation equals 360 counts, so counts are identical to degrees.
+Use <code>count_per_rot()</code> to stay independent of the motor type:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">float</span> rpm     = <span class="num">60.0f</span>;
+<span class="kw">int</span>   speed   = <span class="kw">static_cast</span>&lt;<span class="kw">int</span>&gt;(rpm / <span class="num">60.0f</span> * m.<span class="fn">count_per_rot</span>());   <span class="cm">// RPM -&gt; counts/s</span>
+<span class="kw">int</span>   degrees = <span class="num">90</span>;
+<span class="kw">int</span>   counts  = <span class="kw">static_cast</span>&lt;<span class="kw">int</span>&gt;(degrees / <span class="num">360.0f</span> * m.<span class="fn">count_per_rot</span>());
+
+m.<span class="fn">set_speed_sp</span>(speed).<span class="fn">set_position_sp</span>(counts).<span class="fn">run_to_rel_pos</span>();</pre></td></tr>
+</table>
+
+<a name="motor-wait"></a>
+<h3>3.4 Waiting for a motor</h3>
+<p>Poll the <code>state()</code> flags. The returned <code>mode_set</code> is a <code>std::set&lt;std::string&gt;</code>:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">void</span> <span class="fn">wait_for</span>(<span class="ty">motor</span> &amp;m) {
+    <span class="kw">while</span> (<span class="kw">true</span>) {
+        <span class="kw">auto</span> s = m.<span class="fn">state</span>();
+        <span class="kw">bool</span> running = s.<span class="fn">count</span>(<span class="ty">motor</span>::<span class="cn">state_running</span>) &gt; <span class="num">0</span>;
+        <span class="kw">bool</span> holding = s.<span class="fn">count</span>(<span class="ty">motor</span>::<span class="cn">state_holding</span>) &gt; <span class="num">0</span>;
+
+        <span class="kw">if</span> (!running || holding)   <span class="cm">// with stop action "hold" the running flag stays set</span>
+            <span class="kw">break</span>;
+
+        <span class="ty">std</span>::this_thread::<span class="fn">sleep_for</span>(<span class="ty">std</span>::chrono::<span class="fn">milliseconds</span>(<span class="num">10</span>));
+    }
+}</pre></td></tr>
+</table>
+
+<h3>3.5 Driving with two motors</h3>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; drive 50 cm straight, then turn 90&deg; on the spot</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">large_motor</span> left(<span class="cn">OUTPUT_B</span>), right(<span class="cn">OUTPUT_C</span>);
+
+<span class="kw">const float</span> wheel_circumference_cm = <span class="num">17.6f</span>;   <span class="cm">// 5.6 cm wheel</span>
+<span class="kw">const float</span> axle_track_cm          = <span class="num">12.0f</span>;
+
+<span class="kw">auto</span> cm_to_counts = [&amp;](<span class="kw">float</span> cm) {
+    <span class="kw">return static_cast</span>&lt;<span class="kw">int</span>&gt;(cm / wheel_circumference_cm * left.<span class="fn">count_per_rot</span>());
+};
+
+<span class="cm">// straight</span>
+left.<span class="fn">set_speed_sp</span>(<span class="num">600</span>).<span class="fn">set_position_sp</span>(<span class="fn">cm_to_counts</span>(<span class="num">50</span>)).<span class="fn">set_stop_action</span>(<span class="ty">motor</span>::<span class="cn">stop_action_hold</span>);
+right.<span class="fn">set_speed_sp</span>(<span class="num">600</span>).<span class="fn">set_position_sp</span>(<span class="fn">cm_to_counts</span>(<span class="num">50</span>)).<span class="fn">set_stop_action</span>(<span class="ty">motor</span>::<span class="cn">stop_action_hold</span>);
+left.<span class="fn">run_to_rel_pos</span>();
+right.<span class="fn">run_to_rel_pos</span>();
+<span class="fn">wait_for</span>(left);
+<span class="fn">wait_for</span>(right);
+
+<span class="cm">// turn: wheels move in opposite directions</span>
+<span class="kw">float</span> arc = <span class="num">3.14159f</span> * axle_track_cm / <span class="num">4.0f</span>;   <span class="cm">// quarter circle</span>
+left.<span class="fn">set_position_sp</span>(<span class="fn">cm_to_counts</span>(arc)).<span class="fn">run_to_rel_pos</span>();
+right.<span class="fn">set_position_sp</span>(-<span class="fn">cm_to_counts</span>(arc)).<span class="fn">run_to_rel_pos</span>();
+<span class="fn">wait_for</span>(left);
+<span class="fn">wait_for</span>(right);</pre></td></tr>
+</table>
+
+<h3>3.6 Method reference: <code>motor</code></h3>
+
+<h4>Commands</h4>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">run_forever</span>()</code></td><td>Runs until another command is sent. Uses <code>speed_sp</code>.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">run_to_abs_pos</span>()</code></td><td>Runs to the absolute encoder position <code>position_sp</code>, then applies <code>stop_action</code>.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">run_to_rel_pos</span>()</code></td><td>Runs to <code>position() + position_sp</code>, then applies <code>stop_action</code>.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">run_timed</span>()</code></td><td>Runs for <code>time_sp</code> milliseconds, then applies <code>stop_action</code>.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">run_direct</span>()</code></td><td>Runs with <code>duty_cycle_sp</code> (-100 ... 100&nbsp;%). Changes of the duty cycle apply immediately.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">stop</span>()</code></td><td>Stops the motor using <code>stop_action</code>.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">reset</span>()</code></td><td>Stops the motor and resets all attributes to their defaults.</td></tr>
+<tr><td><code><span class="ty">motor</span>&amp; <span class="fn">set_command</span>(<span class="ty">std::string</span> cmd)</code></td><td>Sends a raw command, e.g. <code>motor::command_run_timed</code>.</td></tr>
+</table>
+
+<h4>Setpoints (read / write)</h4>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Getter / setter</th><th>Description</th></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">speed_sp</span>()</code><br><code>motor&amp; <span class="fn">set_speed_sp</span>(<span class="kw">int</span>)</code></td><td>Target speed in counts per second. Range: <code>-max_speed()</code> ... <code>max_speed()</code>. Used by all run commands except <code>run_direct</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">position_sp</span>()</code><br><code>motor&amp; <span class="fn">set_position_sp</span>(<span class="kw">int</span>)</code></td><td>Target position in counts for <code>run_to_abs_pos</code> / <code>run_to_rel_pos</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">time_sp</span>()</code><br><code>motor&amp; <span class="fn">set_time_sp</span>(<span class="kw">int</span>)</code></td><td>Duration in milliseconds for <code>run_timed</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">duty_cycle_sp</span>()</code><br><code>motor&amp; <span class="fn">set_duty_cycle_sp</span>(<span class="kw">int</span>)</code></td><td>Duty cycle for <code>run_direct</code>, -100 ... 100.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">ramp_up_sp</span>()</code><br><code>motor&amp; <span class="fn">set_ramp_up_sp</span>(<span class="kw">int</span>)</code></td><td>Time in ms to accelerate from 0 to 100&nbsp;%. Range 0 ... 10000. Default 0.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">ramp_down_sp</span>()</code><br><code>motor&amp; <span class="fn">set_ramp_down_sp</span>(<span class="kw">int</span>)</code></td><td>Time in ms to decelerate from 100 to 0&nbsp;%. Range 0 ... 10000. Default 0.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">stop_action</span>()</code><br><code>motor&amp; <span class="fn">set_stop_action</span>(<span class="ty">std::string</span>)</code></td><td><code>coast</code>, <code>brake</code> or <code>hold</code>. See <a href="#constants">Constants</a>.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">polarity</span>()</code><br><code>motor&amp; <span class="fn">set_polarity</span>(<span class="ty">std::string</span>)</code></td><td><code>normal</code> or <code>inversed</code>. Inversed swaps the rotation direction of all commands.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">position</span>()</code><br><code>motor&amp; <span class="fn">set_position</span>(<span class="kw">int</span>)</code></td><td>Current encoder position. Writing redefines the current position, e.g. <code>set_position(0)</code> to zero the encoder.</td></tr>
+</table>
+
+<h4>Read-only values</h4>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">speed</span>()</code></td><td>Current speed in counts per second.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">duty_cycle</span>()</code></td><td>Current PWM duty cycle (-100 ... 100).</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">max_speed</span>()</code></td><td>Largest value accepted by <code>speed_sp</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">count_per_rot</span>()</code></td><td>Encoder counts per full rotation (360 for LEGO motors).</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">count_per_m</span>()</code></td><td>Encoder counts per meter, for linear actuators.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">full_travel_count</span>()</code></td><td>Total travel in counts, for linear actuators.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">state</span>()</code></td><td>Set of flags: <code>running</code>, <code>ramping</code>, <code>holding</code>, <code>overloaded</code>, <code>stalled</code>.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">commands</span>()</code></td><td>Commands supported by this motor controller.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">stop_actions</span>()</code></td><td>Stop actions supported by this motor controller.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">address</span>()</code></td><td>Port the motor is connected to.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">driver_name</span>()</code></td><td>Name of the kernel driver, e.g. <code>lego-ev3-l-motor</code>.</td></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">connected</span>()</code></td><td><code>true</code> if a motor was found.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">device_index</span>()</code></td><td>Index of the sysfs node (<code>motorN</code>). Not related to the port.</td></tr>
+</table>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#569cd6"></td><td class="notebody" bgcolor="#2a2d33"><b>Tip:</b> Depending on your version of <code>ev3dev.h</code>, the class additionally offers PID tuning attributes
+(<code>speed_p</code>, <code>speed_i</code>, <code>speed_d</code> and the position/hold equivalents) and helper methods such as <code>running()</code>, <code>holding()</code> or <code>stalled()</code>.
+Check your header file for the exact set.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="sensors"></a>
+<h2>4. Sensors</h2>
+
+<p>All sensors inherit from the class <code>sensor</code>. Specialized classes add convenience methods that select the correct mode and return a meaningful value.</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="28%">Class</th><th width="26%">Sensor</th><th>Main methods</th></tr>
+<tr><td><a href="#touch"><code>touch_sensor</code></a></td><td>EV3 / NXT touch</td><td><code>is_pressed()</code></td></tr>
+<tr><td><a href="#color"><code>color_sensor</code></a></td><td>EV3 color</td><td><code>reflected_light_intensity()</code>, <code>ambient_light_intensity()</code>, <code>color()</code>, <code>raw()</code></td></tr>
+<tr><td><a href="#ultrasonic"><code>ultrasonic_sensor</code></a></td><td>EV3 / NXT ultrasonic</td><td><code>distance_centimeters()</code>, <code>distance_inches()</code></td></tr>
+<tr><td><a href="#gyro"><code>gyro_sensor</code></a></td><td>EV3 gyro</td><td><code>angle()</code>, <code>rate()</code>, <code>rate_and_angle()</code></td></tr>
+<tr><td><a href="#infrared"><code>infrared_sensor</code></a></td><td>EV3 infrared</td><td><code>proximity()</code></td></tr>
+<tr><td><a href="#soundsensor"><code>sound_sensor</code></a></td><td>NXT sound</td><td><code>sound_pressure()</code>, <code>sound_pressure_low()</code></td></tr>
+<tr><td><a href="#light"><code>light_sensor</code></a></td><td>NXT light</td><td><code>reflected_light_intensity()</code>, <code>ambient_light_intensity()</code></td></tr>
+<tr><td><a href="#i2c"><code>i2c_sensor</code></a></td><td>Generic I2C / NXT digital</td><td><code>fw_version()</code>, <code>poll_ms()</code></td></tr>
+</table>
+
+<a name="sensor-base"></a>
+<h3>4.1 Base class <code>sensor</code></h3>
+<p>Use the base class if your sensor has no specialized class, or to read raw values in any mode:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; generic access and listing the modes</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">sensor</span> s(<span class="cn">INPUT_3</span>);
+<span class="kw">if</span> (s.<span class="fn">connected</span>()) {
+    <span class="ty">std</span>::cout &lt;&lt; <span class="str">"Driver: "</span> &lt;&lt; s.<span class="fn">driver_name</span>() &lt;&lt; <span class="str">"\n"</span>;
+
+    <span class="kw">for</span> (<span class="kw">const auto</span> &amp;mode : s.<span class="fn">modes</span>())
+        <span class="ty">std</span>::cout &lt;&lt; <span class="str">"  mode: "</span> &lt;&lt; mode &lt;&lt; <span class="str">"\n"</span>;
+
+    s.<span class="fn">set_mode</span>(<span class="str">"COL-REFLECT"</span>);
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i &lt; s.<span class="fn">num_values</span>(); ++i)
+        <span class="ty">std</span>::cout &lt;&lt; s.<span class="fn">value</span>(i) &lt;&lt; <span class="str">" "</span>;
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="ty">sensor</span>(<span class="ty">address_type</span> port)</code></td><td>Connects to any sensor on <code>port</code>.</td></tr>
+<tr><td><code><span class="ty">sensor</span>(<span class="ty">address_type</span> port, <span class="kw">const</span> <span class="ty">std::set&lt;sensor_type&gt;</span>&amp; types)</code></td><td>Connects only if the driver name is in <code>types</code>, e.g. <code>{sensor::ev3_color}</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">value</span>(<span class="kw">unsigned</span> index = 0)</code></td><td>Raw fixed-point value number <code>index</code>. Must be smaller than <code>num_values()</code>.</td></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">float_value</span>(<span class="kw">unsigned</span> index = 0)</code></td><td>The same value divided by 10<sup>decimals</sup>.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">mode</span>()</code><br><code>sensor&amp; <span class="fn">set_mode</span>(<span class="ty">std::string</span>)</code></td><td>Reads or selects the current mode.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">modes</span>()</code></td><td>All modes supported by this sensor.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">num_values</span>()</code></td><td>Number of valid values in the current mode.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">decimals</span>()</code></td><td>Decimal places of the values in the current mode.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">units</span>()</code></td><td>Unit of the measured value (may be empty).</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">type_name</span>()</code></td><td>Human-readable name of the sensor.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">driver_name</span>()</code></td><td>Kernel driver name, e.g. <code>lego-ev3-color</code>.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">address</span>()</code></td><td>Port, e.g. <code>ev3:in1</code>. I2C sensors add the address: <code>ev3:in1:i2c8</code>.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">commands</span>()</code><br><code>sensor&amp; <span class="fn">set_command</span>(<span class="ty">std::string</span>)</code></td><td>Lists / sends sensor commands, e.g. calibration.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">bin_data_format</span>()</code></td><td>Format of <code>bin_data</code>: <code>u8</code>, <code>s8</code>, <code>u16</code>, <code>s16</code>, <code>s16_be</code>, <code>s32</code> or <code>float</code>.</td></tr>
+<tr><td><code><span class="kw">const</span> <span class="ty">std::vector&lt;char&gt;</span>&amp; <span class="fn">bin_data</span>()</code><br><code><span class="kw">template</span>&lt;<span class="kw">class</span> T&gt; <span class="kw">void</span> <span class="fn">bin_data</span>(T* buf)</code></td><td>Unscaled raw data as byte array, or copied into your own buffer.</td></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">connected</span>()</code></td><td><code>true</code> if a sensor was found.</td></tr>
+</table>
+
+<p>Sensor driver name constants for the constructor filter: <code>sensor::ev3_touch</code>, <code>ev3_color</code>, <code>ev3_ultrasonic</code>, <code>ev3_gyro</code>, <code>ev3_infrared</code>,
+<code>nxt_touch</code>, <code>nxt_light</code>, <code>nxt_sound</code>, <code>nxt_ultrasonic</code>, <code>nxt_i2c_sensor</code>, <code>nxt_analog</code>.</p>
+
+<a name="touch"></a>
+<h3>4.2 <code>touch_sensor</code></h3>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">touch_sensor</span> bumper(<span class="cn">INPUT_1</span>);
+
+<span class="kw">if</span> (bumper.<span class="fn">is_pressed</span>()) {
+    <span class="ty">std</span>::cout &lt;&lt; <span class="str">"Bumper hit!\n"</span>;
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">is_pressed</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td><code>true</code> while the sensor is pressed. Mode: <code>TOUCH</code>.</td></tr>
+</table>
+
+<a name="color"></a>
+<h3>4.3 <code>color_sensor</code></h3>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">color_sensor</span> cs(<span class="cn">INPUT_2</span>);
+
+<span class="kw">int</span> light = cs.<span class="fn">reflected_light_intensity</span>();      <span class="cm">// 0 ... 100 %</span>
+
+<span class="kw">static const char</span> *names[] = { <span class="str">"none"</span>, <span class="str">"black"</span>, <span class="str">"blue"</span>, <span class="str">"green"</span>,
+                              <span class="str">"yellow"</span>, <span class="str">"red"</span>, <span class="str">"white"</span>, <span class="str">"brown"</span> };
+<span class="ty">std</span>::cout &lt;&lt; <span class="str">"Color: "</span> &lt;&lt; names[cs.<span class="fn">color</span>()] &lt;&lt; <span class="str">"\n"</span>;
+
+<span class="kw">int</span> r, g, b;
+<span class="ty">std</span>::<span class="fn">tie</span>(r, g, b) = cs.<span class="fn">raw</span>();                     <span class="cm">// each 0 ... 1020</span></pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">reflected_light_intensity</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Reflected light in percent (red LED on). Mode <code>COL-REFLECT</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">ambient_light_intensity</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Ambient light in percent (LED off). Mode <code>COL-AMBIENT</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">color</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Detected color: 0 none, 1 black, 2 blue, 3 green, 4 yellow, 5 red, 6 white, 7 brown. Mode <code>COL-COLOR</code>.</td></tr>
+<tr><td><code><span class="ty">std::tuple&lt;int,int,int&gt;</span> <span class="fn">raw</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Red, green and blue components (0 ... 1020). Mode <code>RGB-RAW</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">red</span>(...)</code>, <code><span class="kw">int</span> <span class="fn">green</span>(...)</code>, <code><span class="kw">int</span> <span class="fn">blue</span>(...)</code></td><td>Single RGB components (0 ... 1020). Mode <code>RGB-RAW</code>.</td></tr>
+</table>
+
+<a name="ultrasonic"></a>
+<h3>4.4 <code>ultrasonic_sensor</code></h3>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">ultrasonic_sensor</span> us(<span class="cn">INPUT_4</span>);
+us.<span class="fn">set_mode</span>(<span class="ty">ultrasonic_sensor</span>::<span class="cn">mode_us_dist_cm</span>);
+
+<span class="kw">while</span> (!<span class="ty">button</span>::enter.<span class="fn">pressed</span>()) {
+    <span class="ty">std</span>::cout &lt;&lt; us.<span class="fn">distance_centimeters</span>(<span class="kw">false</span>) &lt;&lt; <span class="str">" cm\n"</span>;
+    <span class="ty">std</span>::this_thread::<span class="fn">sleep_for</span>(<span class="ty">std</span>::chrono::<span class="fn">milliseconds</span>(<span class="num">100</span>));
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">distance_centimeters</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Distance in cm. Mode <code>US-DIST-CM</code>.</td></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">distance_inches</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Distance in inches. Mode <code>US-DIST-IN</code>.</td></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">other_sensor_present</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td><code>true</code> if another ultrasonic sensor is heard nearby. Mode <code>US-LISTEN</code>.</td></tr>
+</table>
+
+<a name="gyro"></a>
+<h3>4.5 <code>gyro_sensor</code></h3>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; resetting the angle</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">gyro_sensor</span> gyro(<span class="cn">INPUT_3</span>);
+
+<span class="cm">// Switching the mode away and back sets the angle to 0.</span>
+gyro.<span class="fn">set_mode</span>(<span class="ty">gyro_sensor</span>::<span class="cn">mode_gyro_rate</span>);
+gyro.<span class="fn">set_mode</span>(<span class="ty">gyro_sensor</span>::<span class="cn">mode_gyro_ang</span>);
+
+<span class="kw">while</span> (gyro.<span class="fn">angle</span>(<span class="kw">false</span>) &lt; <span class="num">90</span>) {
+    <span class="cm">// keep turning ...</span>
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">angle</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Degrees rotated since the mode was selected. Mode <code>GYRO-ANG</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">rate</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Rotation speed in degrees per second. Mode <code>GYRO-RATE</code>.</td></tr>
+<tr><td><code><span class="ty">std::tuple&lt;int,int&gt;</span> <span class="fn">rate_and_angle</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Both values at once. Mode <code>GYRO-G&amp;A</code>.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">tilt_angle</span>(...)</code>, <code><span class="kw">int</span> <span class="fn">tilt_rate</span>(...)</code></td><td>Tilt angle / tilt rate. Modes <code>TILT-ANG</code> / <code>TILT-RATE</code>.</td></tr>
+</table>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#d19a66"></td><td class="notebody" bgcolor="#2a2d33"><b>Note:</b> Keep the robot still while the gyro sensor is initialized (for example right after plugging it in or after a mode change). Otherwise the angle will drift.</td></tr>
+</table>
+
+<a name="infrared"></a>
+<h3>4.6 <code>infrared_sensor</code></h3>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">infrared_sensor</span> ir(<span class="cn">INPUT_1</span>);
+<span class="kw">int</span> percent = ir.<span class="fn">proximity</span>();   <span class="cm">// 0 ... 100, 100 is about 70 cm</span></pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">proximity</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Distance in percent, 100&nbsp;% is roughly 70&nbsp;cm. Mode <code>IR-PROX</code>.</td></tr>
+</table>
+<p>Other modes (<code>IR-SEEK</code>, <code>IR-REMOTE</code>, <code>IR-REM-A</code>) can be selected with <code>set_mode()</code> and read via <code>value(i)</code>.
+For the remote control there is the comfortable class <a href="#remote"><code>remote_control</code></a>.</p>
+
+<a name="soundsensor"></a>
+<h3>4.7 <code>sound_sensor</code> (NXT)</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">sound_pressure</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Sound pressure level in percent, flat weighting. Mode <code>DB</code>.</td></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">sound_pressure_low</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Sound pressure level in percent, A-weighting (focus on levels up to 55&nbsp;dB). Mode <code>DBA</code>.</td></tr>
+</table>
+
+<a name="light"></a>
+<h3>4.8 <code>light_sensor</code> (NXT)</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">reflected_light_intensity</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Reflected light in percent (LED on). Mode <code>REFLECT</code>.</td></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">ambient_light_intensity</span>(<span class="kw">bool</span> do_set_mode = <span class="kw">true</span>)</code></td><td>Ambient light in percent (LED off). Mode <code>AMBIENT</code>.</td></tr>
+</table>
+
+<a name="i2c"></a>
+<h3>4.9 <code>i2c_sensor</code></h3>
+<p>Base class for digital I2C sensors. In addition to everything from <code>sensor</code>:</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">fw_version</span>()</code></td><td>Firmware version, if the sensor reports one.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">poll_ms</span>()</code><br><code>i2c_sensor&amp; <span class="fn">set_poll_ms</span>(<span class="kw">int</span>)</code></td><td>Polling period in ms. 0 disables polling, the minimum is 50&nbsp;ms.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="leds"></a>
+<h2>5. LEDs</h2>
+
+<p>The EV3 has two LEDs (left and right), each with a red and a green part. Mixing both gives amber, orange or yellow. The class <code>led</code> provides static objects
+for each physical LED and static <i>groups</i> that combine LEDs into colors.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="cm">// 1) predefined colors on a side</span>
+<span class="ty">led</span>::<span class="fn">set_color</span>(<span class="ty">led</span>::left,  <span class="ty">led</span>::green);
+<span class="ty">led</span>::<span class="fn">set_color</span>(<span class="ty">led</span>::right, <span class="ty">led</span>::red);
+
+<span class="cm">// 2) single LEDs with brightness 0 ... max_brightness()</span>
+<span class="ty">led</span>::red_left.<span class="fn">set_brightness</span>(<span class="num">128</span>);
+<span class="ty">led</span>::green_left.<span class="fn">on</span>();
+
+<span class="cm">// 3) blinking: 300 ms on, 700 ms off</span>
+<span class="ty">led</span>::red_right.<span class="fn">flash</span>(<span class="num">300</span>, <span class="num">700</span>);
+
+<span class="cm">// 4) built-in trigger</span>
+<span class="ty">led</span>::green_right.<span class="fn">set_trigger</span>(<span class="str">"heartbeat"</span>);
+
+<span class="cm">// turn everything off</span>
+<span class="ty">led</span>::<span class="fn">all_off</span>();</pre></td></tr>
+</table>
+
+<h4>Static objects and groups</h4>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>led::red_left</code>, <code>led::green_left</code>, <code>led::red_right</code>, <code>led::green_right</code></td><td>The four physical LEDs.</td></tr>
+<tr><td><code>led::left</code>, <code>led::right</code></td><td>Groups containing the red and the green LED of one side.</td></tr>
+<tr><td><code>led::black</code>, <code>led::red</code>, <code>led::green</code>, <code>led::amber</code>, <code>led::orange</code>, <code>led::yellow</code></td><td>Color definitions, to be used with <code>set_color</code>.</td></tr>
+</table>
+
+<h4>Method reference: <code>led</code></h4>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">static void</span> <span class="fn">set_color</span>(<span class="kw">const</span> <span class="ty">std::vector&lt;led*&gt;</span>&amp; group, <span class="kw">const</span> <span class="ty">std::vector&lt;float&gt;</span>&amp; color)</code></td><td>Applies a color definition to a group of LEDs.</td></tr>
+<tr><td><code><span class="kw">static void</span> <span class="fn">all_off</span>()</code></td><td>Turns every LED off.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">on</span>()</code> / <code><span class="kw">void</span> <span class="fn">off</span>()</code></td><td>Maximum brightness / off.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">flash</span>(<span class="kw">unsigned</span> on_ms, <span class="kw">unsigned</span> off_ms)</code></td><td>Enables the timer trigger with the given on / off times.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">brightness</span>()</code><br><code>led <span class="fn">set_brightness</span>(<span class="kw">int</span>)</code></td><td>Brightness from 0 to <code>max_brightness()</code>.</td></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">brightness_pct</span>()</code><br><code>led <span class="fn">set_brightness_pct</span>(<span class="kw">float</span>)</code></td><td>Brightness as a fraction between 0.0 and 1.0.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">max_brightness</span>()</code></td><td>Maximum brightness value (255 on the EV3).</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">trigger</span>()</code><br><code>led <span class="fn">set_trigger</span>(<span class="ty">std::string</span>)</code></td><td>Current / new trigger, e.g. <code>none</code>, <code>timer</code>, <code>heartbeat</code>, <code>mmc0</code>.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">triggers</span>()</code></td><td>All available triggers.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">delay_on</span>()</code>, <code>led <span class="fn">set_delay_on</span>(<span class="kw">int</span>)</code><br><code><span class="kw">int</span> <span class="fn">delay_off</span>()</code>, <code>led <span class="fn">set_delay_off</span>(<span class="kw">int</span>)</code></td><td>On / off time of the <code>timer</code> trigger in milliseconds.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="buttons"></a>
+<h2>6. Buttons</h2>
+
+<p>The brick buttons are static objects of the class <code>button</code>: <code>button::up</code>, <code>down</code>, <code>left</code>, <code>right</code>, <code>enter</code> and <code>back</code>.</p>
+
+<h3>6.1 Polling</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">while</span> (!<span class="ty">button</span>::back.<span class="fn">pressed</span>()) {
+    <span class="kw">if</span> (<span class="ty">button</span>::enter.<span class="fn">pressed</span>())
+        <span class="ty">sound</span>::<span class="fn">beep</span>();
+    <span class="ty">std</span>::this_thread::<span class="fn">sleep_for</span>(<span class="ty">std</span>::chrono::<span class="fn">milliseconds</span>(<span class="num">20</span>));
+}</pre></td></tr>
+</table>
+
+<h3>6.2 Callbacks</h3>
+<p>Assign a function to <code>onclick</code> and call <code>process()</code> (or <code>process_all()</code>) regularly. The callback is invoked with the new state whenever the state of a button changes.</p>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">bool</span> quit = <span class="kw">false</span>;
+
+<span class="ty">button</span>::back.onclick = [&amp;quit](<span class="kw">bool</span> pressed) {
+    <span class="kw">if</span> (pressed) quit = <span class="kw">true</span>;
+};
+<span class="ty">button</span>::up.onclick = [](<span class="kw">bool</span> pressed) {
+    <span class="ty">led</span>::<span class="fn">set_color</span>(<span class="ty">led</span>::left, pressed ? <span class="ty">led</span>::green : <span class="ty">led</span>::black);
+};
+
+<span class="kw">while</span> (!quit) {
+    <span class="ty">button</span>::<span class="fn">process_all</span>();
+    <span class="ty">std</span>::this_thread::<span class="fn">sleep_for</span>(<span class="ty">std</span>::chrono::<span class="fn">milliseconds</span>(<span class="num">20</span>));
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Member</th><th>Description</th></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">pressed</span>()</code></td><td><code>true</code> while the button is held down.</td></tr>
+<tr><td><code><span class="ty">std::function&lt;void(bool)&gt;</span> onclick</code></td><td>Callback for state changes. Only called from within <code>process()</code>.</td></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">process</span>()</code></td><td>Checks the button, calls <code>onclick</code> on a change. Returns <code>true</code> if the state changed.</td></tr>
+<tr><td><code><span class="kw">static bool</span> <span class="fn">process_all</span>()</code></td><td>Calls <code>process()</code> for all six buttons. Returns <code>true</code> if any state changed.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="sound"></a>
+<h2>7. Sound</h2>
+
+<p>All methods of <code>sound</code> are static. By default they return immediately while the sound plays in the background.
+Pass <code>true</code> as the last parameter to wait until the sound has finished.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">sound</span>::<span class="fn">beep</span>();                              <span class="cm">// short beep, asynchronous</span>
+<span class="ty">sound</span>::<span class="fn">tone</span>(<span class="num">440</span>, <span class="num">500</span>, <span class="kw">true</span>);                    <span class="cm">// 440 Hz for 500 ms, wait until done</span>
+
+<span class="cm">// melody: { frequency (Hz), duration (ms), pause (ms) }</span>
+<span class="ty">sound</span>::<span class="fn">tone</span>({
+    { <span class="num">262</span>, <span class="num">200</span>, <span class="num">50</span> },
+    { <span class="num">330</span>, <span class="num">200</span>, <span class="num">50</span> },
+    { <span class="num">392</span>, <span class="num">400</span>, <span class="num">0</span>  }
+}, <span class="kw">true</span>);
+
+<span class="ty">sound</span>::<span class="fn">play</span>(<span class="str">"/home/robot/ding.wav"</span>);     <span class="cm">// play a WAV file</span>
+<span class="ty">sound</span>::<span class="fn">speak</span>(<span class="str">"Hello, I am an EV3"</span>, <span class="kw">true</span>);</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="48%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">static void</span> <span class="fn">beep</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; args = <span class="str">""</span>, <span class="kw">bool</span> sync = <span class="kw">false</span>)</code></td><td>Plays a beep. <code>args</code> are additional options for the underlying <code>beep</code> command.</td></tr>
+<tr><td><code><span class="kw">static void</span> <span class="fn">tone</span>(<span class="kw">float</span> frequency, <span class="kw">float</span> ms, <span class="kw">bool</span> sync = <span class="kw">false</span>)</code></td><td>Plays one tone.</td></tr>
+<tr><td><code><span class="kw">static void</span> <span class="fn">tone</span>(<span class="kw">const</span> <span class="ty">std::vector&lt;std::vector&lt;float&gt;&gt;</span>&amp; sequence, <span class="kw">bool</span> sync = <span class="kw">false</span>)</code></td><td>Plays a sequence of tones.</td></tr>
+<tr><td><code><span class="kw">static void</span> <span class="fn">play</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; file, <span class="kw">bool</span> sync = <span class="kw">false</span>)</code></td><td>Plays a WAV file.</td></tr>
+<tr><td><code><span class="kw">static void</span> <span class="fn">speak</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; text, <span class="kw">bool</span> sync = <span class="kw">false</span>)</code></td><td>Speaks the text with the speech synthesizer.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="lcd"></a>
+<h2>8. LCD</h2>
+
+<p>The class <code>lcd</code> opens the frame buffer of the display. Construction maps it into memory, destruction releases it.
+You get a raw pointer to the pixels and have to draw yourself (or use a library on top of it).</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">lcd</span> screen;
+
+<span class="kw">if</span> (screen.<span class="fn">available</span>()) {
+    <span class="ty">std</span>::cout &lt;&lt; screen.<span class="fn">resolution_x</span>() &lt;&lt; <span class="str">"x"</span> &lt;&lt; screen.<span class="fn">resolution_y</span>()
+              &lt;&lt; <span class="str">" @ "</span> &lt;&lt; screen.<span class="fn">bits_per_pixel</span>() &lt;&lt; <span class="str">" bpp\n"</span>;
+
+    screen.<span class="fn">fill</span>(<span class="num">0x00</span>);                    <span class="cm">// every byte of the buffer = 0x00</span>
+
+    <span class="kw">unsigned char</span> *fb = screen.<span class="fn">frame_buffer</span>();
+    <span class="cm">// write pixels using line_length() and bits_per_pixel() ...</span>
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">available</span>()</code></td><td><code>true</code> if the frame buffer could be opened.</td></tr>
+<tr><td><code><span class="kw">uint32_t</span> <span class="fn">resolution_x</span>()</code>, <code><span class="fn">resolution_y</span>()</code></td><td>Display size in pixels (178 x 128 on the EV3).</td></tr>
+<tr><td><code><span class="kw">uint32_t</span> <span class="fn">bits_per_pixel</span>()</code></td><td>Color depth of the buffer.</td></tr>
+<tr><td><code><span class="kw">uint32_t</span> <span class="fn">line_length</span>()</code></td><td>Number of bytes of one pixel row.</td></tr>
+<tr><td><code><span class="kw">uint32_t</span> <span class="fn">frame_buffer_size</span>()</code></td><td>Total size of the buffer in bytes.</td></tr>
+<tr><td><code><span class="kw">unsigned char</span>* <span class="fn">frame_buffer</span>()</code></td><td>Pointer to the first byte of the pixel data.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">fill</span>(<span class="kw">unsigned char</span> pixel)</code></td><td>Sets every byte of the buffer to <code>pixel</code>.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="battery"></a>
+<h2>9. Battery</h2>
+
+<p>The class <code>power_supply</code> reads the battery state. The ready-to-use static object <code>power_supply::battery</code> represents the EV3 battery.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">float</span> volts = <span class="ty">power_supply</span>::battery.<span class="fn">measured_volts</span>();
+<span class="kw">float</span> amps  = <span class="ty">power_supply</span>::battery.<span class="fn">measured_amps</span>();
+
+<span class="ty">std</span>::cout &lt;&lt; volts &lt;&lt; <span class="str">" V, "</span> &lt;&lt; amps &lt;&lt; <span class="str">" A\n"</span>;
+
+<span class="kw">if</span> (volts &lt; <span class="num">7.0f</span>)
+    <span class="ty">sound</span>::<span class="fn">speak</span>(<span class="str">"Battery low"</span>);</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">measured_volts</span>()</code></td><td>Current voltage in volts.</td></tr>
+<tr><td><code><span class="kw">float</span> <span class="fn">measured_amps</span>()</code></td><td>Current in amperes.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">measured_voltage</span>()</code></td><td>Voltage in microvolts.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">measured_current</span>()</code></td><td>Current in microamperes.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">max_voltage</span>()</code>, <code><span class="kw">int</span> <span class="fn">min_voltage</span>()</code></td><td>Design limits of the battery in microvolts.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">technology</span>()</code>, <code><span class="ty">std::string</span> <span class="fn">type</span>()</code></td><td>Battery technology and power supply type.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="remote"></a>
+<h2>10. Remote Control</h2>
+
+<p>The class <code>remote_control</code> wraps an infrared sensor and the LEGO IR beacon / remote. Assign callbacks to the buttons you are interested in and call <code>process()</code> regularly.
+Select the channel (1 ... 4) with the slider on the remote.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; steering a robot with the remote</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">large_motor</span> left(<span class="cn">OUTPUT_B</span>), right(<span class="cn">OUTPUT_C</span>);
+<span class="ty">remote_control</span> rc(<span class="num">1</span>);                       <span class="cm">// channel 1</span>
+
+<span class="kw">if</span> (!rc.<span class="fn">connected</span>()) {
+    <span class="ty">std</span>::cerr &lt;&lt; <span class="str">"No infrared sensor found\n"</span>;
+    <span class="kw">return</span> <span class="num">1</span>;
+}
+
+rc.on_red_up = [&amp;](<span class="kw">bool</span> pressed) {
+    <span class="kw">if</span> (pressed) left.<span class="fn">set_speed_sp</span>(<span class="num">500</span>).<span class="fn">run_forever</span>();
+    <span class="kw">else</span>         left.<span class="fn">stop</span>();
+};
+rc.on_blue_up = [&amp;](<span class="kw">bool</span> pressed) {
+    <span class="kw">if</span> (pressed) right.<span class="fn">set_speed_sp</span>(<span class="num">500</span>).<span class="fn">run_forever</span>();
+    <span class="kw">else</span>         right.<span class="fn">stop</span>();
+};
+
+<span class="kw">while</span> (!<span class="ty">button</span>::back.<span class="fn">pressed</span>()) {
+    rc.<span class="fn">process</span>();
+    <span class="ty">std</span>::this_thread::<span class="fn">sleep_for</span>(<span class="ty">std</span>::chrono::<span class="fn">milliseconds</span>(<span class="num">20</span>));
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Member</th><th>Description</th></tr>
+<tr><td><code><span class="ty">remote_control</span>(<span class="kw">unsigned</span> channel = 1)</code></td><td>Looks for an infrared sensor automatically.</td></tr>
+<tr><td><code><span class="ty">remote_control</span>(<span class="ty">infrared_sensor</span>&amp; ir, <span class="kw">unsigned</span> channel = 1)</code></td><td>Uses an existing infrared sensor object.</td></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">connected</span>()</code></td><td><code>true</code> if the infrared sensor was found.</td></tr>
+<tr><td><code><span class="kw">unsigned</span> <span class="fn">channel</span>()</code></td><td>Selected channel (1 ... 4).</td></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">process</span>()</code></td><td>Reads the remote and fires callbacks. Returns <code>true</code> if the state changed.</td></tr>
+<tr><td><code>on_red_up</code>, <code>on_red_down</code>, <code>on_blue_up</code>, <code>on_blue_down</code></td><td>Callbacks (<code>std::function</code>) for the four buttons. They receive <code>true</code> on press and <code>false</code> on release.</td></tr>
+<tr><td><code>on_beacon</code></td><td>Callback for the beacon button.</td></tr>
+<tr><td><code>on_state_change</code></td><td>Callback for any change of the button state.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="lowlevel"></a>
+<h2>11. Low-Level Classes</h2>
+
+<h3>11.1 <code>device</code></h3>
+<p>Base class of all hardware classes. You normally do not use it directly, but its helper methods are the foundation for custom attributes.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="48%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">bool</span> <span class="fn">connected</span>()</code></td><td><code>true</code> if a device was found.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">device_index</span>()</code></td><td>Number at the end of the sysfs node name.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">get_attr_int</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; name)</code></td><td>Reads an attribute as integer.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">set_attr_int</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; name, <span class="kw">int</span> value)</code></td><td>Writes an integer attribute.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">get_attr_string</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; name)</code></td><td>Reads an attribute as string.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">set_attr_string</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; name, <span class="kw">const</span> <span class="ty">std::string</span>&amp; value)</code></td><td>Writes a string attribute.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">get_attr_line</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; name)</code></td><td>Reads a whole line of an attribute.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">get_attr_set</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; name, <span class="ty">std::string</span>* cur = <span class="kw">nullptr</span>)</code></td><td>Parses a space separated list into a set. The entry in <code>[brackets]</code> is returned in <code>cur</code>.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">get_attr_from_set</span>(<span class="kw">const</span> <span class="ty">std::string</span>&amp; name)</code></td><td>Returns only the currently selected entry of such a list.</td></tr>
+</table>
+<p>These methods are <code>protected</code> in the public classes, so you can use them in your own subclass:</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">class</span> <span class="ty">my_sensor</span> : <span class="kw">public</span> <span class="ty">ev3dev::sensor</span> {
+<span class="kw">public</span>:
+    <span class="fn">my_sensor</span>(<span class="ty">ev3dev::address_type</span> port) : <span class="ty">sensor</span>(port) {}
+
+    <span class="kw">int</span> <span class="fn">custom_value</span>() <span class="kw">const</span> { <span class="kw">return</span> <span class="fn">get_attr_int</span>(<span class="str">"my_custom_attribute"</span>); }
+};</pre></td></tr>
+</table>
+
+<h3>11.2 <code>dc_motor</code></h3>
+<p>For simple DC motors without an encoder (for example on motor controllers for hobby motors). Only duty cycle control, no position or speed.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">run_forever</span>()</code>, <code><span class="fn">run_timed</span>()</code>, <code><span class="fn">run_direct</span>()</code>, <code><span class="fn">stop</span>()</code></td><td>Commands, equivalent to the ones of <code>motor</code> (<code>run_timed</code> uses <code>time_sp</code>).</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">duty_cycle_sp</span>()</code>, <code>set_duty_cycle_sp(<span class="kw">int</span>)</code></td><td>Duty cycle setpoint, -100 ... 100.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">duty_cycle</span>()</code></td><td>Current duty cycle.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">ramp_up_sp</span>()</code>, <code><span class="fn">ramp_down_sp</span>()</code> + setters</td><td>Ramp times in ms (0 ... 10000).</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">time_sp</span>()</code>, <code>set_time_sp(<span class="kw">int</span>)</code></td><td>Run time for <code>run_timed</code> in ms.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">polarity</span>()</code>, <code>set_polarity(...)</code></td><td><code>normal</code> or <code>inversed</code>.</td></tr>
+<tr><td><code>set_stop_action(...)</code>, <code><span class="ty">mode_set</span> <span class="fn">stop_actions</span>()</code></td><td>Stop action (<code>coast</code> or <code>brake</code>).</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">state</span>()</code></td><td>Flags <code>running</code> and <code>ramping</code>.</td></tr>
+</table>
+
+<h3>11.3 <code>servo_motor</code></h3>
+<p>For hobby servos on a servo controller. Positions are given in percent from -100 to 100.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">servo_motor</span> servo(<span class="cn">OUTPUT_AUTO</span>);
+servo.<span class="fn">set_position_sp</span>(-<span class="num">100</span>).<span class="fn">run</span>();   <span class="cm">// minimum position</span>
+servo.<span class="fn">set_position_sp</span>(<span class="num">0</span>).<span class="fn">run</span>();      <span class="cm">// middle</span>
+servo.<span class="fn">float_</span>();                      <span class="cm">// release the servo</span></pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">run</span>()</code></td><td>Drives the servo to <code>position_sp</code>.</td></tr>
+<tr><td><code><span class="kw">void</span> <span class="fn">float_</span>()</code></td><td>Removes power from the servo. (Named <code>float_</code> because <code>float</code> is a C++ keyword.)</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">position_sp</span>()</code>, <code>set_position_sp(<span class="kw">int</span>)</code></td><td>Target position in percent, -100 ... 100.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">min_pulse_sp</span>()</code>, <code><span class="fn">mid_pulse_sp</span>()</code>, <code><span class="fn">max_pulse_sp</span>()</code> + setters</td><td>Pulse widths for min / middle / max position. Defaults 600 / 1500 / 2400. Write <code>position_sp</code> afterwards to apply.</td></tr>
+<tr><td><code><span class="kw">int</span> <span class="fn">rate_sp</span>()</code>, <code>set_rate_sp(<span class="kw">int</span>)</code></td><td>Time in ms the servo needs to travel half of the full range.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">polarity</span>()</code>, <code>set_polarity(...)</code></td><td><code>normal</code> or <code>inversed</code>.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">state</span>()</code></td><td>Contains <code>running</code> while the servo is powered.</td></tr>
+</table>
+
+<h3>11.4 <code>lego_port</code></h3>
+<p>Represents an input or output port of the brick. Useful for ports that cannot auto-detect their device, e.g. NXT analog sensors.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">lego_port</span> port(<span class="cn">INPUT_1</span>);
+port.<span class="fn">set_mode</span>(<span class="str">"nxt-analog"</span>);
+port.<span class="fn">set_set_device</span>(<span class="str">"lego-nxt-touch"</span>);</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">address</span>()</code></td><td>Name of the port.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">driver_name</span>()</code></td><td>Name of the port driver.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">mode</span>()</code>, <code>lego_port <span class="fn">set_mode</span>(<span class="ty">std::string</span>)</code></td><td>Reads or selects the port mode.</td></tr>
+<tr><td><code><span class="ty">mode_set</span> <span class="fn">modes</span>()</code></td><td>Available port modes.</td></tr>
+<tr><td><code>lego_port <span class="fn">set_set_device</span>(<span class="ty">std::string</span>)</code></td><td>Loads a driver for a device that cannot be auto-detected.</td></tr>
+<tr><td><code><span class="ty">std::string</span> <span class="fn">status</span>()</code></td><td>Usually the mode, or values like <code>no-device</code> and <code>error</code> in auto mode.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<!-- ======================================================================= -->
+<a name="constants"></a>
+<h2>12. Constants Reference</h2>
+
+<h3>12.1 Motor constants</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Constant</th><th>String value</th></tr>
+<tr><td><code>motor::command_run_forever</code></td><td><code>run-forever</code></td></tr>
+<tr><td><code>motor::command_run_to_abs_pos</code></td><td><code>run-to-abs-pos</code></td></tr>
+<tr><td><code>motor::command_run_to_rel_pos</code></td><td><code>run-to-rel-pos</code></td></tr>
+<tr><td><code>motor::command_run_timed</code></td><td><code>run-timed</code></td></tr>
+<tr><td><code>motor::command_run_direct</code></td><td><code>run-direct</code></td></tr>
+<tr><td><code>motor::command_stop</code></td><td><code>stop</code></td></tr>
+<tr><td><code>motor::command_reset</code></td><td><code>reset</code></td></tr>
+<tr><td><code>motor::stop_action_coast</code> / <code>stop_action_brake</code> / <code>stop_action_hold</code></td><td><code>coast</code> / <code>brake</code> / <code>hold</code></td></tr>
+<tr><td><code>motor::polarity_normal</code> / <code>polarity_inversed</code></td><td><code>normal</code> / <code>inversed</code></td></tr>
+<tr><td><code>motor::encoder_polarity_normal</code> / <code>encoder_polarity_inversed</code></td><td><code>normal</code> / <code>inversed</code></td></tr>
+<tr><td><code>motor::state_running</code></td><td>Power is sent to the motor.</td></tr>
+<tr><td><code>motor::state_ramping</code></td><td>Motor is accelerating or decelerating.</td></tr>
+<tr><td><code>motor::state_holding</code></td><td>Motor is holding a fixed position.</td></tr>
+<tr><td><code>motor::state_overloaded</code></td><td>Motor is turning but cannot reach <code>speed_sp</code>.</td></tr>
+<tr><td><code>motor::state_stalled</code></td><td>Motor is not turning when it should.</td></tr>
+<tr><td><code>motor::motor_large</code>, <code>motor_medium</code>, <code>motor_nxt</code></td><td>Motor driver types, for <code>motor(port, type)</code>.</td></tr>
+</table>
+
+<h3>12.2 Sensor modes</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Constant</th><th>Mode string</th></tr>
+<tr><td><code>touch_sensor::mode_touch</code></td><td><code>TOUCH</code></td></tr>
+<tr><td><code>color_sensor::mode_col_reflect</code></td><td><code>COL-REFLECT</code></td></tr>
+<tr><td><code>color_sensor::mode_col_ambient</code></td><td><code>COL-AMBIENT</code></td></tr>
+<tr><td><code>color_sensor::mode_col_color</code></td><td><code>COL-COLOR</code></td></tr>
+<tr><td><code>color_sensor::mode_ref_raw</code></td><td><code>REF-RAW</code></td></tr>
+<tr><td><code>color_sensor::mode_rgb_raw</code></td><td><code>RGB-RAW</code></td></tr>
+<tr><td><code>color_sensor::color_nocolor</code> ... <code>color_brown</code></td><td>Color names as strings: <code>NoColor</code>, <code>Black</code>, <code>Blue</code>, <code>Green</code>, <code>Yellow</code>, <code>Red</code>, <code>White</code>, <code>Brown</code></td></tr>
+<tr><td><code>ultrasonic_sensor::mode_us_dist_cm</code> / <code>mode_us_dist_in</code></td><td><code>US-DIST-CM</code> / <code>US-DIST-IN</code> (continuous)</td></tr>
+<tr><td><code>ultrasonic_sensor::mode_us_si_cm</code> / <code>mode_us_si_in</code></td><td><code>US-SI-CM</code> / <code>US-SI-IN</code> (single measurement)</td></tr>
+<tr><td><code>ultrasonic_sensor::mode_us_listen</code></td><td><code>US-LISTEN</code></td></tr>
+<tr><td><code>gyro_sensor::mode_gyro_ang</code> / <code>mode_gyro_rate</code> / <code>mode_gyro_g_a</code></td><td><code>GYRO-ANG</code> / <code>GYRO-RATE</code> / <code>GYRO-G&amp;A</code></td></tr>
+<tr><td><code>gyro_sensor::mode_tilt_ang</code> / <code>mode_tilt_rate</code></td><td><code>TILT-ANG</code> / <code>TILT-RATE</code></td></tr>
+<tr><td><code>infrared_sensor::mode_ir_prox</code> / <code>mode_ir_seek</code> / <code>mode_ir_remote</code> / <code>mode_ir_rem_a</code></td><td><code>IR-PROX</code> / <code>IR-SEEK</code> / <code>IR-REMOTE</code> / <code>IR-REM-A</code></td></tr>
+<tr><td><code>sound_sensor::mode_db</code> / <code>mode_dba</code></td><td><code>DB</code> / <code>DBA</code></td></tr>
+<tr><td><code>light_sensor::mode_reflect</code> / <code>mode_ambient</code></td><td><code>REFLECT</code> / <code>AMBIENT</code></td></tr>
+</table>
+
+<h3>12.3 Value ranges</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Property</th><th>Range</th></tr>
+<tr><td><code>speed_sp</code></td><td>-<code>max_speed()</code> ... <code>max_speed()</code> (large motor about 1050, medium motor about 1560)</td></tr>
+<tr><td><code>position_sp</code></td><td>Any integer, 360 counts = 1 rotation</td></tr>
+<tr><td><code>duty_cycle_sp</code></td><td>-100 ... 100</td></tr>
+<tr><td><code>time_sp</code></td><td>Milliseconds</td></tr>
+<tr><td><code>ramp_up_sp</code>, <code>ramp_down_sp</code></td><td>0 ... 10000 ms</td></tr>
+<tr><td>LED brightness</td><td>0 ... <code>max_brightness()</code></td></tr>
+<tr><td>Color sensor RGB</td><td>0 ... 1020</td></tr>
+<tr><td>Infrared proximity</td><td>0 ... 100 %</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+
+<hr>
+<p class="footer">ev3dev.h C++ documentation &ndash; based on <code>ev3dev-lang-cpp</code>. LEGO and MINDSTORMS are trademarks of the LEGO Group, which is not affiliated with this documentation.</p>
+
+</body>
+</html>

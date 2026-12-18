@@ -1,0 +1,238 @@
+/* ==========================================================================
+   style.css - theme for ev3dev.html (ev3dev.h C++ documentation)
+
+   Qt's QTextBrowser/QTextDocument implements a small HTML/CSS subset.
+   Use this file with QTextDocument::setDefaultStyleSheet() (or the Python
+   equivalent) before setHtml(). A <link rel="stylesheet"> is only useful in
+   a regular web browser; it is not a reliable way to style QTextBrowser.
+
+   The font stacks below are replaced by documentation_tab.py with one font
+   family that is actually installed. This is important because Qt does not
+   reliably implement browser-style font fallback lists.
+
+   Palette:
+       page / text ....... #1e1f22 / #d4d4d4
+       code background ... #2b2d30
+       code header ....... #35373b
+       borders ........... #3c3f41
+   ========================================================================== */
+
+body {
+    background-color: #1e1f22;
+    color: #d4d4d4;
+    font-family: 'Segoe UI', 'Segoe UI Variable', Tahoma, sans-serif;
+    font-size: 10pt;
+    margin: 16px 22px;
+}
+
+/* Explicit block colors avoid black text when a Qt theme overrides body. */
+p, li, td, th, pre, div {
+    color: #d4d4d4;
+}
+
+p {
+    margin-top: 6px;
+    margin-bottom: 8px;
+}
+
+b, strong {
+    color: #ffffff;
+}
+
+i, em {
+    color: #c8c8c8;
+}
+
+hr {
+    background-color: #3c3f41;
+    color: #3c3f41;
+}
+
+h1 {
+    font-size: 24pt;
+    font-weight: bold;
+    color: #ffffff;
+    margin-top: 6px;
+    margin-bottom: 4px;
+}
+
+h2 {
+    font-size: 17pt;
+    font-weight: bold;
+    color: #ffffff;
+    margin-top: 30px;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #3c3f41;
+}
+
+h3 {
+    font-size: 13pt;
+    font-weight: bold;
+    color: #4ec9b0;
+    margin-top: 22px;
+    margin-bottom: 6px;
+}
+
+h4 {
+    font-size: 10.5pt;
+    font-weight: bold;
+    color: #dcdcaa;
+    margin-top: 16px;
+    margin-bottom: 4px;
+}
+
+.subtitle {
+    font-size: 11pt;
+    color: #9da0a6;
+    margin-top: 0px;
+    margin-bottom: 14px;
+}
+
+a {
+    color: #4fa8ff;
+    text-decoration: none;
+}
+
+a.top {
+    font-size: 8.5pt;
+    color: #7d8590;
+}
+
+ul, ol {
+    margin-top: 4px;
+    margin-bottom: 8px;
+}
+
+li {
+    margin-top: 2px;
+    margin-bottom: 2px;
+}
+
+code, tt, kbd {
+    font-family: 'JetBrains Mono NL', 'JetBrains Mono', Consolas, 'Courier New', monospace;
+    font-size: 9.5pt;
+    color: #e5c07b;
+}
+
+/* A code box is a table. Both the cell and pre have the same background;
+   otherwise Qt can paint the page color between lines of a preformatted block. */
+table.codebox {
+    margin-top: 8px;
+    margin-bottom: 8px;
+    background-color: #2b2d30;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #3c3f41;
+}
+
+td.codehead {
+    background-color: #35373b;
+    color: #9da0a6;
+    font-family: 'Segoe UI', 'Segoe UI Variable', Tahoma, sans-serif;
+    font-size: 8.5pt;
+}
+
+td.code {
+    background-color: #2b2d30;
+    color: #d4d4d4;
+}
+
+pre {
+    font-family: 'JetBrains Mono NL', 'JetBrains Mono', Consolas, 'Courier New', monospace;
+    font-size: 9.5pt;
+    color: #d4d4d4;
+    background-color: #2b2d30;
+    margin: 0px;
+    padding: 0px;
+    line-height: normal;
+    white-space: pre;
+}
+
+/* VS Code Dark+ inspired syntax colors. */
+span.kw  { color: #569cd6; }
+span.ty  { color: #4ec9b0; }
+span.fn  { color: #dcdcaa; }
+span.str { color: #ce9178; }
+span.num { color: #b5cea8; }
+span.cm  { color: #6a9955; }
+span.pp  { color: #c586c0; }
+span.cn  { color: #4fc1ff; }
+span.var { color: #9cdcfe; }
+
+table.note {
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+td.notebody {
+    background-color: #2a2d33;
+    color: #d4d4d4;
+    padding: 8px 12px;
+}
+
+table.api {
+    margin-top: 6px;
+    margin-bottom: 10px;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #3c3f41;
+    border-collapse: collapse;
+}
+
+table.api th {
+    background-color: #2b2d30;
+    color: #ffffff;
+    font-weight: bold;
+    text-align: left;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #3c3f41;
+}
+
+table.api td {
+    background-color: #1e1f22;
+    color: #d4d4d4;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #3c3f41;
+}
+
+table.toc {
+    margin-top: 8px;
+    margin-bottom: 8px;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #3c3f41;
+    border-collapse: collapse;
+}
+
+table.toc th {
+    background-color: #2b2d30;
+    color: #ffffff;
+    text-align: left;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #3c3f41;
+}
+
+table.toc td {
+    background-color: #1e1f22;
+    color: #d4d4d4;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #3c3f41;
+}
+
+td.tocnum {
+    color: #7d8590;
+}
+
+.muted {
+    color: #9da0a6;
+}
+
+.footer {
+    color: #7d8590;
+    font-size: 8.5pt;
+}
