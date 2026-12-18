@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget, QTextBrowser
-from PySide6.QtCore import Signal, QSize, QEventLoop, QTimer
-from PySide6.QtGui import QIcon, QShortcut, QKeySequence, QFontDatabase, QColor, QPalette
+from PySide6.QtCore import Qt, Signal, QSize, QEventLoop, QTimer, QEvent
+from PySide6.QtGui import QIcon, QShortcut, QKeySequence, QFontDatabase
 import posixpath
 
 from ev3_ide.ui.widgets.code_editor import CodeEditor
@@ -42,6 +42,11 @@ class EditorTab(QWidget):
 
 
 class DocumentationTab(QWidget):
+    WHEEL_STEP = 90.0
+    MAX_STEP = 90.0
+    SMOOTHING = 0.15
+    EPSILON = 0.5
+
     def __init__(self, title, html_path):
         super().__init__()
         self.name = title
@@ -61,44 +66,125 @@ class DocumentationTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.browser)
-        # Smoothes Scrollen
-        self.friction = 0.80
-        self.sensitivity = 0.01
-        self.velocity = 0.0
-        self.precise_value = float(self.browser.verticalScrollBar().value())
-        self.timer = QTimer(self)
-        self.timer.setInterval(8)
-        self.timer.timeout.connect(self.physics_tick)
-        self.browser.verticalScrollBar().valueChanged.connect(self.sync_on_manual_scroll)
 
-    # -------- Scrollen --------
-    def sync_on_manual_scroll(self, value):
-        if not self.timer.isActive():
-            self.precise_value = float(value)
-            self.velocity = 0.0
+        self._viewport = self.browser.viewport()
+        self._scrollbar = self.browser.verticalScrollBar()
+        self._position = float(self._scrollbar.value())
+        self._target = self._position
+        self._setting_value = False
+        self._animating = False
 
-    def wheelEvent(self, event):
-        steps = event.angleDelta().y()
-        self.velocity += -(steps * self.sensitivity)
-        if not self.timer.isActive():
-            self.timer.start()
-        event.accept()
+        self._scroll_timer = QTimer(self)
+        self._scroll_timer.setTimerType(Qt.PreciseTimer)
+        self._scroll_timer.setInterval(16)  # approximately 60 Hz
+        self._scroll_timer.timeout.connect(self._scroll_tick)
 
-    def physics_tick(self):
-        scrollbar = self.browser.verticalScrollBar()
-        self.velocity *= self.friction
-        if abs(self.velocity) < 0.1:
-            self.velocity = 0.0
-            self.timer.stop()
+        self._scrollbar.valueChanged.connect(self._on_value_changed)
+        self._scrollbar.sliderPressed.connect(self._on_slider_pressed)
+        self._scrollbar.rangeChanged.connect(self._on_range_changed)
+
+        # Wheel events are normally delivered to the viewport, not to this
+        # parent widget.  Filter both the browser and its viewport/scrollbar.
+        self._viewport.installEventFilter(self)
+        self.browser.installEventFilter(self)
+        self._scrollbar.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Wheel:
+            if watched == self.browser or watched == self._viewport or watched == self._scrollbar:
+                if self._handle_wheel(event):
+                    event.accept()
+                    return True
+        return super().eventFilter(watched, event)
+
+    def _handle_wheel(self, event):
+        angle_y = event.angleDelta().y()
+        pixel_y = event.pixelDelta().y()
+        if angle_y == 0 and pixel_y == 0:
+            return False
+
+        # Trackpads often provide pixelDelta; mouse wheels provide angleDelta.
+        if pixel_y:
+            distance = -float(pixel_y)
+        else:
+            distance = -(angle_y / 120.0) * self.WHEEL_STEP
+
+        if not self._animating:
+            self._position = float(self._scrollbar.value())
+            self._target = self._position
+
+        self._target = self._clamp(self._target + distance)
+        if abs(self._target - self._position) < 0.01:
+            return True
+
+        self._animating = True
+        if not self._scroll_timer.isActive():
+            self._scroll_timer.start()
+        return True
+
+    def _clamp(self, value):
+        return max(
+            float(self._scrollbar.minimum()),
+            min(float(self._scrollbar.maximum()), value),
+        )
+
+    def _scroll_tick(self):
+        remaining = self._target - self._position
+        if abs(remaining) <= self.EPSILON:
+            self._position = self._target
+            self._set_scroll_value()
+            self._stop_scroll()
             return
-        self.precise_value += self.velocity
-        if self.precise_value < scrollbar.minimum():
-            self.precise_value = float(scrollbar.minimum())
-            self.velocity = 0.0
-        elif self.precise_value > scrollbar.maximum():
-            self.precise_value = float(scrollbar.maximum())
-            self.velocity = 0.0
-        scrollbar.setValue(int(round(self.precise_value)))
+
+        step = remaining * self.SMOOTHING
+        if step > self.MAX_STEP:
+            step = self.MAX_STEP
+        elif step < -self.MAX_STEP:
+            step = -self.MAX_STEP
+
+        self._position += step
+        self._set_scroll_value()
+
+    def _set_scroll_value(self):
+        value = int(round(self._position))
+        value = max(
+            self._scrollbar.minimum(),
+            min(self._scrollbar.maximum(), value),
+        )
+        if value == self._scrollbar.value():
+            return
+
+        # Prevent valueChanged from being mistaken for a manual scrollbar move.
+        self._setting_value = True
+        try:
+            self._scrollbar.setValue(value)
+        finally:
+            self._setting_value = False
+
+    def _stop_scroll(self, sync=True):
+        self._scroll_timer.stop()
+        self._animating = False
+        if sync:
+            self._position = float(self._scrollbar.value())
+            self._target = self._position
+
+    def _on_value_changed(self, value):
+        if self._setting_value:
+            return
+        # A real scrollbar/keyboard change cancels an running animation.
+        if self._animating:
+            self._stop_scroll(sync=False)
+        self._position = float(value)
+        self._target = self._position
+
+    def _on_slider_pressed(self):
+        self._stop_scroll(sync=False)
+
+    def _on_range_changed(self, _minimum, _maximum):
+        self._stop_scroll(sync=False)
+        self._position = self._clamp(float(self._scrollbar.value()))
+        self._target = self._position
+
 
 
 class EditorTabs(QTabWidget):
