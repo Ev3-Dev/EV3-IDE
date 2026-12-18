@@ -61,6 +61,44 @@ class DocumentationTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.browser)
+        # Smoothes Scrollen
+        self.friction = 0.80
+        self.sensitivity = 0.01
+        self.velocity = 0.0
+        self.precise_value = float(self.browser.verticalScrollBar().value())
+        self.timer = QTimer(self)
+        self.timer.setInterval(8)
+        self.timer.timeout.connect(self.physics_tick)
+        self.browser.verticalScrollBar().valueChanged.connect(self.sync_on_manual_scroll)
+
+    # -------- Scrollen --------
+    def sync_on_manual_scroll(self, value):
+        if not self.timer.isActive():
+            self.precise_value = float(value)
+            self.velocity = 0.0
+
+    def wheelEvent(self, event):
+        steps = event.angleDelta().y()
+        self.velocity += -(steps * self.sensitivity)
+        if not self.timer.isActive():
+            self.timer.start()
+        event.accept()
+
+    def physics_tick(self):
+        scrollbar = self.browser.verticalScrollBar()
+        self.velocity *= self.friction
+        if abs(self.velocity) < 0.1:
+            self.velocity = 0.0
+            self.timer.stop()
+            return
+        self.precise_value += self.velocity
+        if self.precise_value < scrollbar.minimum():
+            self.precise_value = float(scrollbar.minimum())
+            self.velocity = 0.0
+        elif self.precise_value > scrollbar.maximum():
+            self.precise_value = float(scrollbar.maximum())
+            self.velocity = 0.0
+        scrollbar.setValue(int(round(self.precise_value)))
 
 
 class EditorTabs(QTabWidget):
@@ -97,10 +135,15 @@ class EditorTabs(QTabWidget):
             self.setTabIcon(index, QIcon(resource_path("ui/icons/lock.svg")))
         self.setCurrentIndex(index)
 
-    def open_doc_tab(self):
-        tab = DocumentationTab("Ev3dev.h", resource_path("ui/documentation/ev3dev.html"))
-        index = self.addTab(tab, "Ev3dev.h")
-        self.setTabToolTip(index, "Ev3dev.h")
+    def open_doc_tab(self, title, html_path):
+        for index in range(self.count()):
+            tab = self.widget(index)
+            if isinstance(tab, DocumentationTab) and tab.name == title:
+                self.setCurrentIndex(index)
+                return
+        tab = DocumentationTab(title, html_path)
+        index = self.addTab(tab, title)
+        self.setTabToolTip(index, title)
         self.setTabIcon(index, QIcon(resource_path("ui/icons/documentation.svg")))
         self.setCurrentIndex(index)
 

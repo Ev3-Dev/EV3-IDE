@@ -12,14 +12,14 @@ class CppHighlighter(QSyntaxHighlighter):
 
         self.formats = {
             "keyword": self.create_format("#cf8e6d"),
-            "type": self.create_format("#cf8e6d"),
+            "type": self.create_format("#e6d693"),
             "preprocessor": self.create_format("#b3ae60"),
-            "include_header": self.create_format("#6aab73"),
+            "include_header": self.create_format("#a3be8c"),
             "string": self.create_format("#6aab73"),
             "comment": self.create_format("#7a7e85"),
             "number": self.create_format("#2aacb8"),
             "operator": self.create_format("#d4d4d4"),
-            "function": self.create_format("#5c9fd8"),
+            "function": self.create_format("#9ad9fb"),
             "namespace_or_class": self.create_format("#c77dbb"),
         }
 

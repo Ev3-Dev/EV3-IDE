@@ -2,7 +2,7 @@ from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QStackedWidget,
 from PySide6.QtCore import Signal
 
 from ev3_ide.ui.widgets.files_widget import FilesWidget
-from ev3_ide.ui.widgets.lib_manager import LibManager
+from ev3_ide.ui.widgets.documentation_list import DocumentationManager
 from ev3_ide.ui.widgets.ide_combo_box import IDEComboBox
 
 
@@ -19,7 +19,7 @@ class LeftSidebar(QFrame):
     rename_requested = Signal(str, str, str, str)
     run_requested = Signal(str)
     compile_requested = Signal(str)
-    install_requested = Signal()
+    documentation_open_requested = Signal(str, str)
 
     def __init__(self):
         super().__init__()
@@ -46,8 +46,8 @@ class LeftSidebar(QFrame):
         self.files_widget.create_file_requested.connect(self.create_file_requested)
         self.files_widget.create_directory_requested.connect(self.create_directory_requested)
         self.ev3_view = QWidget()
-        self.lib_manager = LibManager()
-        self.lib_manager.install_requested.connect(self.install_requested)
+        self.documentation_list = DocumentationManager()
+        self.documentation_list.open_requested.connect(self.documentation_open_requested)
 
         page_container_layout = QHBoxLayout()
         page_container_layout.setContentsMargins(0, 0, 0, 0)
@@ -59,7 +59,7 @@ class LeftSidebar(QFrame):
 
         self.page_container.addWidget(self.files_widget)
         self.page_container.addWidget(self.ev3_view)
-        self.page_container.addWidget(self.lib_manager)
+        self.page_container.addWidget(self.documentation_list)
 
         self.dropdown.currentIndexChanged.connect(self.index_changed)
 
@@ -68,8 +68,6 @@ class LeftSidebar(QFrame):
         main_layout.setSpacing(0)
         main_layout.addLayout(self.buttons_layout)
         main_layout.addLayout(page_container_layout)
-
-        self.lib_manager.set_libs(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"])
 
         self.index_changed(0)
 

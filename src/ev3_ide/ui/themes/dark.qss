@@ -426,27 +426,68 @@ QLabel#file_item_name {
     color: #d4d4d4;
 }
 
-
-QListWidget#lib_manager_list {
+QListWidget#documentation_list {
     background: #191a1c;
-    border: 1px solid #555;
+    border: 0px;
     border-radius: 5px;
 }
 
-QListWidget#lib_manager_list::item {
+QFrame#documentation_item {
+    background-color: #2b2d30;
+    border: 1px solid #3c3f41;
+    border-radius: 6px;
+    padding: 0px;
+}
+
+QFrame#documentation_item:hover {
+    background-color: #3d3f45;
+    border-color: #4a4d52;
+}
+
+QLabel#documentation_title {
     background: transparent;
+    border: none;
+    color: #ffffff;
+    font-family: 'Segoe UI';
+    font-size: 10pt;
+    font-weight: bold;
 }
 
-QPushButton#btn_install {
-    background-color: #2e2f30;
-    color: white;
-    border: 1px solid #555;
-    border-radius: 5px;
-    padding: 3px 3px 3px 3px;
+QLabel#documentation_description {
+    background: transparent;
+    border: none;
+    color: #9da0a6;
+    font-family: 'Segoe UI';
+    font-size: 9pt;
 }
 
-QPushButton#btn_install:hover {
-    background-color: #404040;
+QLabel#documentation_language_badge {
+    background-color: #35373b;
+    border: 1px solid #45484d;
+    border-radius: 6px;
+    color: #d4d4d4;
+    font-family: "JetBrains Mono NL";
+    font-size: 8pt;
+    font-weight: bold;
+}
+
+QPushButton#documentation_open_button {
+    background-color: #4a4545;
+    color: #d4d4d4;
+    font-family: "Segoe UI";
+    font-size: 9pt;
+    border: 1px solid #4a4545;
+    border-radius: 4px;
+}
+
+QPushButton#documentation_open_button:hover {
+    background-color: #b4babd;
+    border-color: #5c9fd8;
+}
+
+QPushButton#documentation_open_button:pressed {
+    background-color: #2b2d30;
+    border-color: #3c3f41;
 }
 
 /* -------- Notification -------- */
