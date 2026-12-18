@@ -240,6 +240,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
 }
 
 QTextBrowser#documentation_browser {
+    background-color: #1e1f22;
     border: 1px solid #191a1c;
     border-bottom-left-radius: 5px;
     border-bottom-right-radius: 5px;

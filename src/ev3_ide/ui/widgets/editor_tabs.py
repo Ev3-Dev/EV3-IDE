@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget, QTextBrowser
 from PySide6.QtCore import Signal, QSize, QEventLoop, QTimer
-from PySide6.QtGui import QIcon, QShortcut, QKeySequence
+from PySide6.QtGui import QIcon, QShortcut, QKeySequence, QFontDatabase, QColor, QPalette
 import posixpath
 
 from ev3_ide.ui.widgets.code_editor import CodeEditor
@@ -48,12 +48,15 @@ class DocumentationTab(QWidget):
         self.browser = QTextBrowser()
         self.browser.setObjectName("documentation_browser")
         self.browser.setOpenExternalLinks(True)
+        QFontDatabase.addApplicationFont(resource_path("ui/fonts/IdeMonoV3.ttf"))
         with open(html_path, "r", encoding="utf-8") as file:
             html = file.read()
-        css_path = resource_path("ui/documentation/style.css")
-        with open(css_path, "r", encoding="utf-8") as file:
+        with open(resource_path("ui/documentation/style.css"), "r", encoding="utf-8") as file:
             css = file.read()
-        html = html.replace("</head>", f"<style>{css}</style></head>")
+        if "JetBrains Mono NL" not in QFontDatabase.families():
+            print("Font nicht gefunden!")
+            css = css.replace("JetBrains Mono NL", QFontDatabase.systemFont(QFontDatabase.FixedFont).family(),)
+        self.browser.document().setDefaultStyleSheet(css)
         self.browser.setHtml(html)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
