@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ev3_gui.h - C++ Documentation</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { background-color: #1e1f22; color: #d4d4d4; font-family: 'Segoe UI'; }
+p, li, td, th, pre, div { color: #d4d4d4; }
+pre { background-color: #2b2d30; margin: 0px; padding: 0px; font-family: 'JetBrains Mono NL'; }
+</style>
+</head>
+<body bgcolor="#1e1f22" text="#d4d4d4" link="#4fa8ff" vlink="#4fa8ff" style="background-color:#1e1f22;color:#d4d4d4;">
+
+<a name="top"></a>
+<h1 style="margin-top:28px;">ev3_gui.h &ndash; C++ Documentation</h1>
+<p class="subtitle">Simplified EV3 framebuffer and LVGL helper library &ndash; version 1.0</p>
+
+<p>
+<code>ev3_gui.h</code> is a small C++ wrapper around the Linux framebuffer and LVGL.
+It opens <code>/dev/fb0</code>, maps the framebuffer into memory, registers an LVGL display driver
+and provides three public functions: <code>init()</code>, <code>update()</code> and <code>close()</code>.
+The implementation uses the LVGL 8.3 display API.
+</p>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#d19a66"></td><td class="notebody" bgcolor="#2a2d33">
+<b>Version basis:</b> This documentation describes the supplied <b>ev3_gui version 1.0</b> and its
+LVGL 8.3-style display API. LVGL 9 requires changes to the display initialization and related function names.
+</td></tr>
+</table>
+
+<h2>Chapters</h2>
+<table class="toc" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="40">#</th><th width="190">Chapter</th><th>Contents</th></tr>
+<tr><td class="tocnum">1</td><td><a href="#api">Header and Public API</a></td><td>Namespace, declarations and function overview</td></tr>
+<tr><td class="tocnum">2</td><td><a href="#init">Initialization</a></td><td><code>init()</code>, framebuffer mapping and LVGL registration</td></tr>
+<tr><td class="tocnum">3</td><td><a href="#update">Updating the Display</a></td><td><code>update()</code>, LVGL ticks, handler and wait time</td></tr>
+<tr><td class="tocnum">4</td><td><a href="#close">Cleanup</a></td><td><code>close()</code> and released resources</td></tr>
+<tr><td class="tocnum">5</td><td><a href="#flush">Framebuffer Flush Callback</a></td><td>Pixel conversion and framebuffer addressing</td></tr>
+<tr><td class="tocnum">6</td><td><a href="#lvgl">LVGL Objects and Styling</a></td><td>Objects, labels, bars and local styles</td></tr>
+<tr><td class="tocnum">7</td><td><a href="#example">Complete Example</a></td><td>A progress-bar application using <code>ev3_gui</code></td></tr>
+<tr><td class="tocnum">8</td><td><a href="#errors">Return Values and Errors</a></td><td>Success values and initialization failures</td></tr>
+<tr><td class="tocnum">9</td><td><a href="#notes">Notes and Limitations</a></td><td>LVGL version, threading and framebuffer constraints</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<a name="api"></a>
+<h2>1. Header and Public API</h2>
+
+<p>
+The public interface is in namespace <code>ev3_gui</code>. The header includes <code>lvgl.h</code>,
+so LVGL types and functions are available to the application as well.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">ev3_gui.h</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="pp">#pragma</span> <span class="kw">once</span>
+<span class="pp">#include</span> <span class="str">&lt;lvgl.h&gt;</span>
+
+<span class="kw">namespace</span> <span class="ty">ev3_gui</span> {
+
+    <span class="cm">// Opens the EV3 display and initializes LVGL.</span>
+    <span class="kw">bool</span> <span class="fn">init</span>();
+
+    <span class="cm">// Draws changes, advances LVGL time and optionally waits.</span>
+    <span class="kw">void</span> <span class="fn">update</span>(<span class="kw">int</span> waitMs = <span class="num">10</span>);
+
+    <span class="cm">// Releases the display at program shutdown.</span>
+    <span class="kw">void</span> <span class="fn">close</span>();
+
+} <span class="cm">// namespace ev3_gui</span></pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="34%">Function</th><th>Description</th></tr>
+<tr><td><code>bool init()</code></td><td>Opens and maps the framebuffer, initializes LVGL and registers the display driver. Returns <code>true</code> on success and <code>false</code> on failure.</td></tr>
+<tr><td><code>void update(int waitMs = 10)</code></td><td>Advances LVGL time, processes LVGL work and optionally sleeps for the requested number of milliseconds.</td></tr>
+<tr><td><code>void close()</code></td><td>Unmaps the framebuffer and closes the framebuffer file descriptor.</td></tr>
+</table>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="init"></a>
+<h2>2. Initialization</h2>
+
+<p>
+<code>init()</code> performs the complete hardware and LVGL setup. It opens the framebuffer device,
+reads its fixed and variable screen information, maps the framebuffer and registers an LVGL display driver.
+</p>
+
+<ol>
+<li>Open <code>/dev/fb0</code> with <code>O_RDWR</code>.</li>
+<li>Read <code>fb_fix_screeninfo</code> and <code>fb_var_screeninfo</code> with <code>ioctl</code>.</li>
+<li>Map <code>finfo.smem_len</code> bytes with <code>mmap</code>.</li>
+<li>Call <code>lv_init()</code>.</li>
+<li>Create a static LVGL draw buffer with room for 178 x 32 pixels.</li>
+<li>Register the display driver with the flush callback <code>ev3_flush_cb</code>.</li>
+<li>Set the active screen background to white.</li>
+</ol>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; init()</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">bool</span> <span class="fn">init</span>() {
+    fb_fd = <span class="fn">open</span>(<span class="str">"/dev/fb0"</span>, <span class="cn">O_RDWR</span>);
+    <span class="kw">if</span> (fb_fd &lt; <span class="num">0</span>) <span class="kw">return</span> <span class="kw">false</span>;
+
+    <span class="kw">if</span> (<span class="fn">ioctl</span>(fb_fd, <span class="cn">FBIOGET_FSCREENINFO</span>, &amp;finfo) &lt; <span class="num">0</span> ||
+        <span class="fn">ioctl</span>(fb_fd, <span class="cn">FBIOGET_VSCREENINFO</span>, &amp;vinfo) &lt; <span class="num">0</span>) {
+        ::<span class="fn">close</span>(fb_fd);
+        fb_fd = <span class="num">-1</span>;
+        <span class="kw">return</span> <span class="kw">false</span>;
+    }
+
+    fb_ptr = <span class="kw">static_cast</span>&lt;<span class="ty">uint8_t</span>*&gt;(
+        <span class="fn">mmap</span>(<span class="num">0</span>, finfo.smem_len, <span class="cn">PROT_READ</span> | <span class="cn">PROT_WRITE</span>,
+              <span class="cn">MAP_SHARED</span>, fb_fd, <span class="num">0</span>)
+    );
+    <span class="kw">if</span> (fb_ptr == <span class="cn">MAP_FAILED</span>) {
+        fb_ptr = <span class="kw">nullptr</span>;
+        ::<span class="fn">close</span>(fb_fd);
+        fb_fd = <span class="num">-1</span>;
+        <span class="kw">return</span> <span class="kw">false</span>;
+    }
+
+    <span class="fn">lv_init</span>();
+
+    <span class="kw">static</span> <span class="ty">lv_disp_draw_buf_t</span> draw_buf;
+    <span class="kw">static</span> <span class="ty">lv_color_t</span> buf[<span class="num">178</span> * <span class="num">32</span>];
+    <span class="fn">lv_disp_draw_buf_init</span>(&amp;draw_buf, buf, <span class="kw">nullptr</span>, <span class="num">178</span> * <span class="num">32</span>);
+
+    <span class="kw">static</span> <span class="ty">lv_disp_drv_t</span> disp_drv;
+    <span class="fn">lv_disp_drv_init</span>(&amp;disp_drv);
+    disp_drv.hor_res = vinfo.xres;
+    disp_drv.ver_res = vinfo.yres;
+    disp_drv.flush_cb = ev3_flush_cb;
+    disp_drv.draw_buf = &amp;draw_buf;
+    <span class="fn">lv_disp_drv_register</span>(&amp;disp_drv);
+
+    <span class="fn">lv_obj_set_style_bg_color</span>(<span class="fn">lv_scr_act</span>(), <span class="fn">lv_color_white</span>(), <span class="num">0</span>);
+    <span class="kw">return</span> <span class="kw">true</span>;
+}</pre></td></tr>
+</table>
+
+<p>
+The draw buffer and display driver are static objects. Their lifetime therefore covers the lifetime of the program.
+The display resolution is taken from the framebuffer information instead of being hard-coded.
+</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="update"></a>
+<h2>3. Updating the Display</h2>
+
+<p>
+Call <code>update()</code> regularly after changing LVGL objects. It advances LVGL's tick counter by the
+actual elapsed time, calls <code>lv_timer_handler()</code> and then optionally sleeps.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; update()</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">void</span> <span class="fn">update</span>(<span class="kw">int</span> waitMs) {
+    <span class="kw">static</span> <span class="kw">auto</span> lastTime = <span class="ty">std</span>::chrono::steady_clock::now();
+    <span class="kw">auto</span> now = <span class="ty">std</span>::chrono::steady_clock::now();
+
+    <span class="kw">auto</span> elapsedMs = <span class="ty">std</span>::chrono::duration_cast&lt;<span class="ty">std</span>::chrono::milliseconds&gt;(now - lastTime).count();
+    lastTime = now;
+
+    <span class="kw">if</span> (elapsedMs &gt; <span class="num">0</span>) {
+        <span class="fn">lv_tick_inc</span>(<span class="kw">static_cast</span>&lt;<span class="ty">uint32_t</span>&gt;(elapsedMs));
+    }
+
+    <span class="fn">lv_timer_handler</span>();
+
+    <span class="kw">if</span> (waitMs &gt; <span class="num">0</span>) {
+        <span class="fn">usleep</span>(waitMs * <span class="num">1000</span>);
+    }
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="34%">Parameter</th><th>Description</th></tr>
+<tr><td><code>waitMs</code></td><td>Sleep time in milliseconds after <code>lv_timer_handler()</code>. The default is <code>10</code>. A value of zero or less skips the sleep.</td></tr>
+</table>
+
+<p>
+The wait time is not used as the LVGL tick increment. The tick increment is the measured time between two
+<code>update()</code> calls. Processing time and the previous sleep therefore both influence the elapsed time.
+</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="close"></a>
+<h2>4. Cleanup</h2>
+
+<p><code>close()</code> releases the resources owned by the framebuffer wrapper.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; close()</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">void</span> <span class="fn">close</span>() {
+    <span class="kw">if</span> (fb_ptr) {
+        <span class="fn">munmap</span>(fb_ptr, finfo.smem_len);
+        fb_ptr = <span class="kw">nullptr</span>;
+    }
+    <span class="kw">if</span> (fb_fd &gt;= <span class="num">0</span>) {
+        ::<span class="fn">close</span>(fb_fd);
+        fb_fd = <span class="num">-1</span>;
+    }
+}</pre></td></tr>
+</table>
+
+<p>
+If the framebuffer was not mapped and the descriptor is already <code>-1</code>, <code>close()</code> does nothing.
+It does not deinitialize LVGL, unregister the display driver or free the static LVGL draw buffer.
+</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="flush"></a>
+<h2>5. Framebuffer Flush Callback</h2>
+
+<p>
+LVGL calls <code>ev3_flush_cb</code> when a rendered area must be copied to the framebuffer.
+The callback converts LVGL colors to brightness values and writes them using the framebuffer's pixel format.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; ev3_flush_cb()</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">static</span> <span class="kw">void</span> <span class="fn">ev3_flush_cb</span>(<span class="ty">lv_disp_drv_t</span>* drv,
+                           <span class="kw">const</span> <span class="ty">lv_area_t</span>* area,
+                           <span class="ty">lv_color_t</span>* color_p) {
+    <span class="kw">if</span> (!fb_ptr) {
+        <span class="fn">lv_disp_flush_ready</span>(drv);
+        <span class="kw">return</span>;
+    }
+
+    <span class="kw">int</span> bytes_per_pixel = vinfo.bits_per_pixel / <span class="num">8</span>;
+    <span class="kw">for</span> (<span class="kw">int</span> y = area-&gt;y1; y &lt;= area-&gt;y2; y++) {
+        <span class="kw">for</span> (<span class="kw">int</span> x = area-&gt;x1; x &lt;= area-&gt;x2; x++) {
+            <span class="kw">long</span> location = (x + vinfo.xoffset) * bytes_per_pixel +
+                            (y + vinfo.yoffset) * finfo.line_length;
+            <span class="ty">uint8_t</span> brightness = <span class="fn">lv_color_brightness</span>(*color_p);
+
+            <span class="kw">if</span> (vinfo.bits_per_pixel == <span class="num">32</span>) {
+                * (<span class="ty">uint32_t</span>*)(fb_ptr + location) =
+                    (brightness &lt;&lt; <span class="num">16</span>) | (brightness &lt;&lt; <span class="num">8</span>) | brightness;
+            } <span class="kw">else if</span> (vinfo.bits_per_pixel == <span class="num">16</span>) {
+                <span class="ty">uint16_t</span> r = (brightness &gt;&gt; <span class="num">3</span>) &amp; <span class="num">0x1F</span>;
+                <span class="ty">uint16_t</span> g = (brightness &gt;&gt; <span class="num">2</span>) &amp; <span class="num">0x3F</span>;
+                <span class="ty">uint16_t</span> b = (brightness &gt;&gt; <span class="num">3</span>) &amp; <span class="num">0x1F</span>;
+                * (<span class="ty">uint16_t</span>*)(fb_ptr + location) = (r &lt;&lt; <span class="num">11</span>) | (g &lt;&lt; <span class="num">5</span>) | b;
+            } <span class="kw">else if</span> (vinfo.bits_per_pixel == <span class="num">8</span>) {
+                *(fb_ptr + location) = brightness;
+            }
+            color_p++;
+        }
+    }
+    <span class="fn">lv_disp_flush_ready</span>(drv);
+}</pre></td></tr>
+</table>
+
+<h3>5.1 Pixel formats</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="24%">Bits per pixel</th><th>Conversion</th></tr>
+<tr><td>32</td><td>Writes a grayscale RGB value: red, green and blue all receive the brightness value.</td></tr>
+<tr><td>16</td><td>Converts brightness to an RGB565 value and writes a 16-bit pixel.</td></tr>
+<tr><td>8</td><td>Writes the brightness value directly as one byte.</td></tr>
+</table>
+
+<p>
+The framebuffer address is calculated from the pixel coordinates, the offset values and
+<code>finfo.line_length</code>. The callback always calls <code>lv_disp_flush_ready()</code> before returning,
+including the case where no framebuffer pointer is available.
+</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="lvgl"></a>
+<h2>6. LVGL Objects and Styling</h2>
+
+<p>
+After <code>init()</code>, normal LVGL 8.3 object functions can be used. The wrapper does not hide the LVGL API;
+it only supplies display initialization and framebuffer output.
+</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function</th><th>Use in ev3_gui applications</th></tr>
+<tr><td><code>lv_obj_create(parent)</code></td><td>Creates a container or other base object.</td></tr>
+<tr><td><code>lv_obj_set_size(obj, w, h)</code></td><td>Sets object dimensions in pixels.</td></tr>
+<tr><td><code>lv_obj_center(obj)</code></td><td>Centers an object in its parent.</td></tr>
+<tr><td><code>lv_obj_set_style_bg_color(obj, color, selector)</code></td><td>Sets a local background color.</td></tr>
+<tr><td><code>lv_obj_set_style_border_color(obj, color, selector)</code></td><td>Sets a local border color.</td></tr>
+<tr><td><code>lv_obj_set_style_border_width(obj, width, selector)</code></td><td>Sets a local border width.</td></tr>
+<tr><td><code>lv_label_create(parent)</code></td><td>Creates a text label.</td></tr>
+<tr><td><code>lv_label_set_text(label, text)</code></td><td>Sets label text.</td></tr>
+<tr><td><code>lv_obj_align(obj, alignment, x, y)</code></td><td>Aligns an object to its parent with an offset.</td></tr>
+<tr><td><code>lv_bar_create(parent)</code></td><td>Creates a progress bar.</td></tr>
+<tr><td><code>lv_bar_set_range(bar, min, max)</code></td><td>Sets the bar's value range.</td></tr>
+<tr><td><code>lv_bar_set_value(bar, value, animation)</code></td><td>Sets the bar value, optionally animated.</td></tr>
+</table>
+
+<p>
+The example uses <code>LV_SYMBOL_OK</code> and <code>LV_SYMBOL_BATTERY_FULL</code> in a label. These symbols
+require the corresponding LVGL symbols and font support to be enabled in the LVGL configuration.
+</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="example"></a>
+<h2>7. Complete Example</h2>
+
+<p>
+This example creates a centered box with a title, a progress bar and a status label. The loop runs from
+<code>0</code> through <code>500</code>, which is 501 iterations. With the default 10 ms wait, it takes
+approximately five seconds plus LVGL and framebuffer processing time.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="pp">#include</span> <span class="str">&lt;ev3_gui.h&gt;</span>
+<span class="pp">#include</span> <span class="str">&lt;cstdio&gt;</span>
+
+<span class="kw">int</span> <span class="fn">main</span>() {
+    <span class="cm">// 1. Initialize display and LVGL</span>
+    <span class="kw">if</span> (!<span class="ty">ev3_gui</span>::<span class="fn">init</span>()) {
+        <span class="kw">return</span> <span class="num">1</span>;
+    }
+
+    <span class="cm">// 2. Create a framed box on the active screen</span>
+    <span class="ty">lv_obj_t</span>* box = <span class="fn">lv_obj_create</span>(<span class="fn">lv_scr_act</span>());
+    <span class="fn">lv_obj_set_size</span>(box, <span class="num">166</span>, <span class="num">116</span>);
+    <span class="fn">lv_obj_center</span>(box);
+    <span class="fn">lv_obj_set_style_bg_color</span>(box, <span class="fn">lv_color_white</span>(), <span class="num">0</span>);
+    <span class="fn">lv_obj_set_style_border_color</span>(box, <span class="fn">lv_color_black</span>(), <span class="num">0</span>);
+    <span class="fn">lv_obj_set_style_border_width</span>(box, <span class="num">2</span>, <span class="num">0</span>);
+
+    <span class="cm">// 3. Title text at the top</span>
+    <span class="ty">lv_obj_t</span>* title = <span class="fn">lv_label_create</span>(box);
+    <span class="fn">lv_label_set_text</span>(title, <span class="str">"ev3_gui Test"</span> <span class="cn">LV_SYMBOL_OK</span> <span class="cn">LV_SYMBOL_BATTERY_FULL</span>);
+    <span class="fn">lv_obj_set_style_text_color</span>(title, <span class="fn">lv_color_black</span>(), <span class="num">0</span>);
+    <span class="fn">lv_obj_align</span>(title, <span class="cn">LV_ALIGN_TOP_MID</span>, <span class="num">0</span>, <span class="num">4</span>);
+
+    <span class="cm">// 4. Progress bar in the middle</span>
+    <span class="ty">lv_obj_t</span>* bar = <span class="fn">lv_bar_create</span>(box);
+    <span class="fn">lv_obj_set_size</span>(bar, <span class="num">130</span>, <span class="num">16</span>);
+    <span class="fn">lv_obj_center</span>(bar);
+    <span class="fn">lv_bar_set_range</span>(bar, <span class="num">0</span>, <span class="num">100</span>);
+    <span class="fn">lv_obj_set_style_border_color</span>(bar, <span class="fn">lv_color_black</span>(), <span class="num">0</span>);
+    <span class="fn">lv_obj_set_style_border_width</span>(bar, <span class="num">1</span>, <span class="num">0</span>);
+    <span class="fn">lv_obj_set_style_bg_color</span>(bar, <span class="fn">lv_color_black</span>(), <span class="cn">LV_PART_INDICATOR</span>);
+
+    <span class="cm">// 5. Percentage display at the bottom</span>
+    <span class="ty">lv_obj_t</span>* status = <span class="fn">lv_label_create</span>(box);
+    <span class="fn">lv_obj_set_style_text_color</span>(status, <span class="fn">lv_color_black</span>(), <span class="num">0</span>);
+    <span class="fn">lv_obj_align</span>(status, <span class="cn">LV_ALIGN_BOTTOM_MID</span>, <span class="num">0</span>, <span class="num">-4</span>);
+
+    <span class="cm">// 6. Main loop</span>
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i &lt;= <span class="num">500</span>; ++i) {
+        <span class="kw">int</span> percent = (i * <span class="num">100</span>) / <span class="num">500</span>;
+        <span class="fn">lv_bar_set_value</span>(bar, percent, <span class="cn">LV_ANIM_OFF</span>);
+
+        <span class="kw">char</span> buf[<span class="num">32</span>];
+        <span class="fn">snprintf</span>(buf, <span class="kw">sizeof</span>(buf), <span class="str">"Fortschritt: %d%%"</span>, percent);
+        <span class="fn">lv_label_set_text</span>(status, buf);
+
+        <span class="ty">ev3_gui</span>::<span class="fn">update</span>();
+    }
+
+    <span class="cm">// 7. Release framebuffer resources</span>
+    <span class="ty">ev3_gui</span>::<span class="fn">close</span>();
+    <span class="kw">return</span> <span class="num">0</span>;
+}</pre></td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="errors"></a>
+<h2>8. Return Values and Error Handling</h2>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="30%">Function</th><th>Return value</th><th>Failure behavior</th></tr>
+<tr><td><code>init()</code></td><td><code>true</code> on success</td><td>Returns <code>false</code> if the device cannot be opened, screen information cannot be read or <code>mmap</code> fails.</td></tr>
+<tr><td><code>update()</code></td><td><code>void</code></td><td>No direct error return. LVGL and operating-system errors are not converted into exceptions by this wrapper.</td></tr>
+<tr><td><code>close()</code></td><td><code>void</code></td><td>Releases resources if present; otherwise does nothing.</td></tr>
+</table>
+
+<p>
+After a failed <code>init()</code>, the implementation closes the descriptor where necessary and resets
+<code>fb_fd</code> to <code>-1</code>. The application should check the return value before creating LVGL objects.
+</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="notes"></a>
+<h2>9. Notes and Limitations</h2>
+
+<ul>
+<li><b>LVGL version:</b> The supplied implementation uses the LVGL 8.3 display API. LVGL 9 needs a different display initialization and related API adaptations.</li>
+<li><b>Initialize once:</b> <code>init()</code> has no guard against repeated calls. Call it once during application startup.</li>
+<li><b>Cleanup scope:</b> <code>close()</code> releases only the framebuffer mapping and descriptor. It does not deinitialize LVGL or unregister the display driver.</li>
+<li><b>Framebuffer access:</b> The wrapper expects access to <code>/dev/fb0</code> and permission to map it.</li>
+<li><b>Color conversion:</b> The flush callback converts colors to brightness/grayscale values. It handles 8-, 16- and 32-bpp formats in the shown implementation.</li>
+<li><b>Threading:</b> LVGL is not thread-safe by default. Keep initialization, object changes, <code>update()</code> and cleanup in one thread or synchronize them.</li>
+<li><b>Screen background:</b> <code>init()</code> sets the active screen background to white. Change it with LVGL style functions if another background is needed.</li>
+</ul>
+
+<hr>
+<p class="footer">ev3_gui.h C++ documentation &ndash; version 1.0, based on the supplied header and implementation.</p>
+
+</body>
+</html>

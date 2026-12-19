@@ -1,8 +1,7 @@
-import os
-
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QAbstractItemView, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+import os
 from ev3_ide.core.resources import resource_path
 
 
@@ -13,20 +12,36 @@ class DocumentationManager(QWidget):
         super().__init__(parent)
         self.setObjectName("documentation_manager")
 
-        self.list_widget = QListWidget()
-        self.list_widget.viewport().setStyleSheet("background: transparent;")
-        self.list_widget.setObjectName("documentation_list")
-        self.list_widget.setFrameShape(QFrame.NoFrame)
-        self.list_widget.setSelectionMode(QAbstractItemView.NoSelection)
-        self.list_widget.setSpacing(4)
-        self.list_widget.setContentsMargins(0, 0, 0, 0)
-        self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.list_widget.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.list_frame = QFrame()
+        self.list_frame.setObjectName("documentation_list_frame")
+        self.list_frame.setAttribute(Qt.WA_StyledBackground, True)
+        self.list_frame.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setObjectName("documentation_list")
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.scroll_area.viewport().setAutoFillBackground(False)
+
+        self.content = QWidget()
+        self.content.setObjectName("documentation_content")
+        self.content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.content_layout = QVBoxLayout(self.content)
+        self.content_layout.setContentsMargins(6, 6, 6, 6)
+        self.content_layout.setSpacing(6)
+        self.scroll_area.setWidget(self.content)
+
+        frame_layout = QVBoxLayout(self.list_frame)
+        frame_layout.setContentsMargins(0, 0, 0, 0)
+        frame_layout.setSpacing(0)
+        frame_layout.addWidget(self.scroll_area)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addWidget(self.list_widget)
+        layout.addWidget(self.list_frame)
 
         self.set_documents(documents if documents is not None else self.default_documents())
 
@@ -68,11 +83,16 @@ class DocumentationManager(QWidget):
         ]
 
     def set_documents(self, documents):
-        self.list_widget.clear()
+        while self.content_layout.count():
+            item = self.content_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
         for document in documents:
-            self._add_document(document)
+            self.content_layout.addWidget(self._create_row(document))
+        self.content_layout.addStretch(1)
 
-    def _add_document(self, document):
+    def _create_row(self, document):
         title = document["title"]
         description = document.get("description", "")
         language = document.get("language", "")
@@ -80,15 +100,16 @@ class DocumentationManager(QWidget):
 
         row = QFrame()
         row.setObjectName("documentation_item")
-        row.setAttribute(Qt.WA_StyledBackground, True)
         row.setMinimumHeight(112)
+        row.setAttribute(Qt.WA_StyledBackground, True)
+        row.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
         row_layout = QHBoxLayout(row)
         row_layout.setContentsMargins(10, 8, 10, 8)
         row_layout.setSpacing(10)
 
         icon_label = self._create_language_icon(document, language)
-        row_layout.addWidget(icon_label, 0, Qt.AlignTop)
+        row_layout.addWidget(icon_label, 0, Qt.AlignVCenter)
 
         text_layout = QVBoxLayout()
         text_layout.setContentsMargins(0, 0, 0, 0)
@@ -98,25 +119,22 @@ class DocumentationManager(QWidget):
         title_label.setObjectName("documentation_title")
         title_label.setWordWrap(True)
         text_layout.addWidget(title_label)
+        text_layout.addStretch(1)
 
         description_label = QLabel(description)
         description_label.setObjectName("documentation_description")
         description_label.setWordWrap(True)
         text_layout.addWidget(description_label)
+        text_layout.addStretch(1)
 
         open_button = QPushButton("Open documentation")
         open_button.setObjectName("documentation_open_button")
-        open_button.setFixedSize(140, 22)
+        open_button.setFixedSize(140, 24)
         open_button.clicked.connect(lambda _checked=False, title=title, path=path: self.open_requested.emit(title, path))
         text_layout.addWidget(open_button, 0, Qt.AlignLeft)
 
         row_layout.addLayout(text_layout, 1)
-
-        item = QListWidgetItem()
-        item.setFlags(Qt.ItemIsEnabled)
-        item.setSizeHint(QSize(240, 112))
-        self.list_widget.addItem(item)
-        self.list_widget.setItemWidget(item, row)
+        return row
 
     @staticmethod
     def _create_language_icon(document, language):
@@ -126,15 +144,12 @@ class DocumentationManager(QWidget):
             if not icon.isNull():
                 label = QLabel()
                 label.setObjectName("documentation_language_icon")
-                label.setProperty("language", language.lower())
                 label.setFixedSize(36, 36)
                 label.setAlignment(Qt.AlignCenter)
                 label.setPixmap(icon.pixmap(32, 32))
                 return label
-
         badge = QLabel(document.get("badge", language[:2] or "?"))
         badge.setObjectName("documentation_language_badge")
-        badge.setProperty("language", language.lower())
         badge.setFixedSize(36, 36)
         badge.setAlignment(Qt.AlignCenter)
         return badge

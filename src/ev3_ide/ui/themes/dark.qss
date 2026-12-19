@@ -426,10 +426,32 @@ QLabel#file_item_name {
     color: #d4d4d4;
 }
 
-QListWidget#documentation_list {
-    background: #191a1c;
-    border: 0px;
-    border-radius: 5px;
+QWidget#documentation_manager {
+    background-color: #1e1f22;
+    color: #d4d4d4;
+    font-family: "Segoe UI";
+    border: none;
+}
+
+QFrame#documentation_list_frame {
+    background-color: #191a1c;
+    border: 1px solid #191a1c;
+    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
+    padding: 0px;
+}
+
+QScrollArea#documentation_list {
+    background: transparent;
+    background-color: transparent;
+    border: none;
+    outline: none;
+    padding: 0px;
+}
+
+QWidget#documentation_content {
+    background: transparent;
+    border: none;
 }
 
 QFrame#documentation_item {
@@ -439,16 +461,11 @@ QFrame#documentation_item {
     padding: 0px;
 }
 
-QFrame#documentation_item:hover {
-    background-color: #3d3f45;
-    border-color: #4a4d52;
-}
-
 QLabel#documentation_title {
     background: transparent;
     border: none;
     color: #ffffff;
-    font-family: 'Segoe UI';
+    font-family: "Segoe UI";
     font-size: 10pt;
     font-weight: bold;
 }
@@ -457,37 +474,25 @@ QLabel#documentation_description {
     background: transparent;
     border: none;
     color: #9da0a6;
-    font-family: 'Segoe UI';
+    font-family: "Segoe UI";
     font-size: 9pt;
 }
 
-QLabel#documentation_language_badge {
-    background-color: #35373b;
-    border: 1px solid #45484d;
-    border-radius: 6px;
-    color: #d4d4d4;
-    font-family: "JetBrains Mono NL";
-    font-size: 8pt;
-    font-weight: bold;
+QLabel#documentation_language_icon {
+    padding: 2px;
 }
 
 QPushButton#documentation_open_button {
     background-color: #4a4545;
     color: #d4d4d4;
-    font-family: "Segoe UI";
-    font-size: 9pt;
     border: 1px solid #4a4545;
     border-radius: 4px;
+    font-family: "Segoe UI";
+    font-size: 9pt;
 }
 
 QPushButton#documentation_open_button:hover {
-    background-color: #b4babd;
-    border-color: #5c9fd8;
-}
-
-QPushButton#documentation_open_button:pressed {
-    background-color: #2b2d30;
-    border-color: #3c3f41;
+    background-color: #5c5858;
 }
 
 /* -------- Notification -------- */

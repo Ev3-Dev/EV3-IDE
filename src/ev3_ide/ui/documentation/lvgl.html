@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>lvgl.h - C/C++ Documentation</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { background-color: #1e1f22; color: #d4d4d4; font-family: 'Segoe UI'; }
+p, li, td, th, pre, div { color: #d4d4d4; }
+pre { background-color: #2b2d30; margin: 0px; padding: 0px; font-family: 'JetBrains Mono NL'; }
+</style>
+</head>
+<body bgcolor="#1e1f22" text="#d4d4d4" link="#4fa8ff" vlink="#4fa8ff" style="background-color:#1e1f22;color:#d4d4d4;">
+
+<a name="top"></a>
+<h1>lvgl.h &ndash; C++ Documentation</h1>
+<p class="subtitle">LVGL 8.3.x API reference for embedded graphical user interfaces, usable from C and C++.</p>
+
+<p>
+LVGL (Light and Versatile Graphics Library) is a C library for creating graphical user interfaces on embedded devices.
+The <code>lvgl.h</code> file is an umbrella header: it includes the public headers for objects, displays, input devices,
+styles, timers, animations and widgets. LVGL provides C functions and C pointers; it is not a C++ class library.
+The header wraps its declarations in <code>extern "C"</code>, so the same API can be used from C++.
+</p>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#d19a66"></td><td class="notebody" bgcolor="#2a2d33">
+<b>Note:</b> Using plain LVGL on ev3dev requires much setup and boilerplate code. If you want an easier and shorter implementation, open the documentation of <code>ev3_gui.h</code> .
+</td></tr>
+</table>
+
+<h2>Chapters</h2>
+<table class="toc" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="40">#</th><th width="190">Chapter</th><th>Contents</th></tr>
+<tr><td class="tocnum">1</td><td><a href="#overview">API Overview</a></td><td>Header, C/C++ relationship and version information</td></tr>
+<tr><td class="tocnum">2</td><td><a href="#concepts">Core Concepts</a></td><td>Objects, parents, screens, coordinates and flags</td></tr>
+<tr><td class="tocnum">3</td><td><a href="#display">Initialization and Display</a></td><td>LVGL initialization, draw buffers, display drivers and flushing</td></tr>
+<tr><td class="tocnum">4</td><td><a href="#objects">Objects and Common Functions</a></td><td>Creation, deletion, geometry, children, flags and states</td></tr>
+<tr><td class="tocnum">5</td><td><a href="#events">Events and Callbacks</a></td><td>Event registration, event codes and user data</td></tr>
+<tr><td class="tocnum">6</td><td><a href="#styles">Styles and Themes</a></td><td>Style lifetime, parts, states, local styles and cascading</td></tr>
+<tr><td class="tocnum">7</td><td><a href="#widgets">Widgets</a></td><td>Buttons, labels, sliders, bars, switches, arcs and tables</td></tr>
+<tr><td class="tocnum">8</td><td><a href="#layout">Layout and Alignment</a></td><td>Positions, sizes, alignment constants and relative alignment</td></tr>
+<tr><td class="tocnum">9</td><td><a href="#timers">Timers and Animations</a></td><td>Periodic timers and simple property animations</td></tr>
+<tr><td class="tocnum">10</td><td><a href="#constants">Constants Reference</a></td><td>Events, states, parts, flags, alignment and animation values</td></tr>
+<tr><td class="tocnum">11</td><td><a href="#version9">LVGL 8 and LVGL 9 Notes</a></td><td>Important API differences and version checking</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<a name="overview"></a>
+<h2>1. API Overview</h2>
+
+<p>
+Include <code>lvgl.h</code> in every source file that uses LVGL.
+The header includes the public API and declares the functions with C linkage when compiled as C++.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="pp">#include</span> <span class="str">"lvgl.h"</span>
+
+<span class="cm">// LVGL objects are C pointers, not C++ class instances.</span>
+<span class="ty">lv_obj_t</span> *screen = <span class="fn">lv_scr_act</span>();
+<span class="ty">lv_obj_t</span> *button = <span class="fn">lv_btn_create</span>(screen);</pre></td></tr>
+</table>
+
+<h3>1.1 Version information</h3>
+<p>The version can be inspected at compile time with macros or at runtime with the inline wrapper functions.</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>LVGL_VERSION_MAJOR</code></td><td>Major version number, for example <code>8</code>.</td></tr>
+<tr><td><code>LVGL_VERSION_MINOR</code></td><td>Minor version number, for example <code>3</code>.</td></tr>
+<tr><td><code>LVGL_VERSION_PATCH</code></td><td>Patch version number.</td></tr>
+<tr><td><code>LVGL_VERSION_INFO</code></td><td>Additional version information string, if provided by the library.</td></tr>
+<tr><td><code>LV_VERSION_CHECK(x, y, z)</code></td><td>Version-check macro supplied by <code>lvgl.h</code>.</td></tr>
+<tr><td><code>lv_version_major()</code></td><td>Returns <code>LVGL_VERSION_MAJOR</code>.</td></tr>
+<tr><td><code>lv_version_minor()</code></td><td>Returns <code>LVGL_VERSION_MINOR</code>.</td></tr>
+<tr><td><code>lv_version_patch()</code></td><td>Returns <code>LVGL_VERSION_PATCH</code>.</td></tr>
+<tr><td><code>lv_version_info()</code></td><td>Returns <code>LVGL_VERSION_INFO</code>.</td></tr>
+</table>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">int</span> major = <span class="fn">lv_version_major</span>();
+<span class="kw">int</span> minor = <span class="fn">lv_version_minor</span>();
+<span class="kw">int</span> patch = <span class="fn">lv_version_patch</span>();
+
+<span class="cm">// The exact values depend on the LVGL version used by the project.</span></pre></td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="concepts"></a>
+<h2>2. Core Concepts</h2>
+
+<h3>2.1 Objects and parents</h3>
+<p>
+Every visual element in LVGL is an object of type <code>lv_obj_t</code>. An object is created with a parent pointer.
+The parent can be a screen or another object. Child objects move with their parent and are deleted when the parent is deleted.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">lv_obj_t</span> *screen = <span class="fn">lv_scr_act</span>();
+<span class="ty">lv_obj_t</span> *button = <span class="fn">lv_btn_create</span>(screen);
+<span class="ty">lv_obj_t</span> *label = <span class="fn">lv_label_create</span>(button);
+
+<span class="fn">lv_label_set_text</span>(label, <span class="str">"Click me"</span>);
+<span class="fn">lv_obj_center</span>(label);</pre></td></tr>
+</table>
+
+<p>
+Use <code>lv_obj_create(NULL)</code> to create a new screen in LVGL 8.x and <code>lv_scr_load(screen)</code> to make it active.
+Use <code>lv_obj_clean(parent)</code> to delete all children of a parent without deleting the parent itself.
+</p>
+
+<h3>2.2 Coordinates and size</h3>
+<p>
+Positions and sizes are expressed in pixels. <code>x</code> and <code>y</code> are relative to the parent object's content area.
+A width or height of zero can have a special meaning for some widgets; use the widget documentation for details.
+</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function</th><th>Description</th></tr>
+<tr><td><code>lv_obj_set_pos(obj, x, y)</code></td><td>Sets the object's position relative to its parent.</td></tr>
+<tr><td><code>lv_obj_set_size(obj, w, h)</code></td><td>Sets width and height in pixels.</td></tr>
+<tr><td><code>lv_obj_set_width(obj, w)</code></td><td>Sets only the width.</td></tr>
+<tr><td><code>lv_obj_set_height(obj, h)</code></td><td>Sets only the height.</td></tr>
+<tr><td><code>lv_obj_center(obj)</code></td><td>Centers the object inside its parent.</td></tr>
+<tr><td><code>lv_obj_align(obj, base, alignment, x, y)</code></td><td>Aligns an object relative to another object or the parent.</td></tr>
+<tr><td><code>lv_obj_align_to(obj, base, alignment, x, y)</code></td><td>Aligns relative to the outside or inside edge of a base object.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="display"></a>
+<h2>3. Initialization and Display</h2>
+
+<p>
+LVGL must be initialized before objects are created. A display driver and a draw buffer are also required.
+The following example uses the LVGL 8.3 display API and the EV3 resolution of 178 x 128 pixels.
+The pixel-copy operation in <code>display_flush</code> is hardware-specific and must be provided by the application.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++ &ndash; LVGL 8.3 display initialization</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">static</span> <span class="ty">lv_disp_draw_buf_t</span> draw_buf;
+<span class="kw">static</span> <span class="ty">lv_color_t</span> buffer[<span class="num">178</span> * <span class="num">16</span>];
+<span class="kw">static</span> <span class="ty">lv_disp_drv_t</span> disp_drv;
+
+<span class="kw">static</span> <span class="kw">void</span> <span class="fn">display_flush</span>(<span class="ty">lv_disp_drv_t</span> *disp,
+                           <span class="kw">const</span> <span class="ty">lv_area_t</span> *area,
+                           <span class="ty">lv_color_t</span> *color_p) {
+    <span class="cm">// Copy the pixels in area to the physical display here.</span>
+    <span class="cm">// Advance color_p for every pixel.</span>
+    <span class="fn">lv_disp_flush_ready</span>(disp);
+}
+
+<span class="kw">void</span> <span class="fn">initialize_lvgl</span>() {
+    <span class="fn">lv_init</span>();
+
+    <span class="fn">lv_disp_draw_buf_init</span>(&amp;draw_buf, buffer, <span class="kw">nullptr</span>, <span class="num">178</span> * <span class="num">16</span>);
+
+    <span class="fn">lv_disp_drv_init</span>(&amp;disp_drv);
+    disp_drv.draw_buf = &amp;draw_buf;
+    disp_drv.flush_cb = display_flush;
+    disp_drv.hor_res = <span class="num">178</span>;
+    disp_drv.ver_res = <span class="num">128</span>;
+    <span class="fn">lv_disp_drv_register</span>(&amp;disp_drv);
+}</pre></td></tr>
+</table>
+
+<h3>3.1 Time and periodic processing</h3>
+<p>
+LVGL needs a time source and regular calls to <code>lv_timer_handler()</code>. The handler processes redraws, input,
+timers and animations. In LVGL 8.x a tick can be incremented with <code>lv_tick_inc(milliseconds)</code>, or a custom
+tick callback can be installed.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="cm">// Call regularly from the main loop or a dedicated task.</span>
+<span class="fn">lv_timer_handler</span>();
+
+<span class="cm">// Alternatively, provide a tick every 5 ms from a timer/interrupt.</span>
+<span class="fn">lv_tick_inc</span>(<span class="num">5</span>);</pre></td></tr>
+</table>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#569cd6"></td><td class="notebody" bgcolor="#2a2d33">
+<b>Threading:</b> LVGL is not thread-safe by default. Call LVGL functions from one thread, or synchronize all access
+with a mutex. Do not call LVGL functions concurrently from arbitrary interrupt or worker threads.
+</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="objects"></a>
+<h2>4. Objects and Common Functions</h2>
+
+<h3>4.1 Creation and deletion</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function</th><th>Description</th></tr>
+<tr><td><code>lv_obj_create(parent)</code></td><td>Creates a base object. A null parent creates a screen in LVGL 8.x.</td></tr>
+<tr><td><code>lv_obj_del(obj)</code></td><td>Deletes an object and its children.</td></tr>
+<tr><td><code>lv_obj_clean(parent)</code></td><td>Deletes all children of a parent but keeps the parent.</td></tr>
+<tr><td><code>lv_obj_get_child(obj, index)</code></td><td>Returns a child object by index.</td></tr>
+<tr><td><code>lv_obj_get_parent(obj)</code></td><td>Returns the parent object.</td></tr>
+</table>
+
+<h3>4.2 Flags and states</h3>
+<p>Flags describe capabilities or persistent properties. States describe the current interaction state.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="fn">lv_obj_add_flag</span>(button, <span class="cn">LV_OBJ_FLAG_HIDDEN</span>);
+<span class="fn">lv_obj_clear_flag</span>(button, <span class="cn">LV_OBJ_FLAG_HIDDEN</span>);
+
+<span class="fn">lv_obj_add_state</span>(button, <span class="cn">LV_STATE_DISABLED</span>);
+<span class="kw">bool</span> disabled = <span class="fn">lv_obj_has_state</span>(button, <span class="cn">LV_STATE_DISABLED</span>);
+<span class="fn">lv_obj_clear_state</span>(button, <span class="cn">LV_STATE_DISABLED</span>);</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function</th><th>Description</th></tr>
+<tr><td><code>lv_obj_add_flag(obj, flag)</code></td><td>Adds one or more object flags.</td></tr>
+<tr><td><code>lv_obj_clear_flag(obj, flag)</code></td><td>Removes object flags.</td></tr>
+<tr><td><code>lv_obj_has_flag(obj, flag)</code></td><td>Tests whether a flag is set.</td></tr>
+<tr><td><code>lv_obj_add_state(obj, state)</code></td><td>Adds interaction states.</td></tr>
+<tr><td><code>lv_obj_clear_state(obj, state)</code></td><td>Removes interaction states.</td></tr>
+<tr><td><code>lv_obj_has_state(obj, state)</code></td><td>Tests whether a state is active.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="events"></a>
+<h2>5. Events and Callbacks</h2>
+
+<p>
+Events connect user or system actions to application code. Register a callback with <code>lv_obj_add_event_cb</code>.
+The callback receives an <code>lv_event_t</code> pointer. The last argument is a user-data pointer that is passed back
+to the callback.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">static</span> <span class="kw">void</span> <span class="fn">button_event</span>(<span class="ty">lv_event_t</span> *e) {
+    <span class="kw">if</span> (<span class="fn">lv_event_get_code</span>(e) == <span class="cn">LV_EVENT_CLICKED</span>) {
+        <span class="ty">lv_obj_t</span> *button = <span class="kw">static_cast</span>&lt;<span class="ty">lv_obj_t</span> *&gt;(<span class="fn">lv_event_get_target</span>(e));
+        <span class="ty">lv_obj_t</span> *label = <span class="kw">static_cast</span>&lt;<span class="ty">lv_obj_t</span> *&gt;(<span class="fn">lv_event_get_user_data</span>(e));
+
+        <span class="fn">lv_label_set_text</span>(label, <span class="str">"Clicked!"</span>);
+        <span class="cm">// button can be used here if needed.</span>
+    }
+}
+
+<span class="kw">void</span> <span class="fn">create_button</span>() {
+    <span class="ty">lv_obj_t</span> *button = <span class="fn">lv_btn_create</span>(<span class="fn">lv_scr_act</span>());
+    <span class="ty">lv_obj_t</span> *label = <span class="fn">lv_label_create</span>(button);
+    <span class="fn">lv_label_set_text</span>(label, <span class="str">"Click me"</span>);
+    <span class="fn">lv_obj_center</span>(label);
+
+    <span class="fn">lv_obj_add_event_cb</span>(button, button_event, <span class="cn">LV_EVENT_CLICKED</span>, label);
+}</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function or constant</th><th>Description</th></tr>
+<tr><td><code>lv_obj_add_event_cb(obj, callback, filter, user_data)</code></td><td>Registers an event callback. The filter can be one event or <code>LV_EVENT_ALL</code>.</td></tr>
+<tr><td><code>lv_event_get_code(e)</code></td><td>Returns the event code.</td></tr>
+<tr><td><code>lv_event_get_target(e)</code></td><td>Returns the object that received the event.</td></tr>
+<tr><td><code>lv_event_get_user_data(e)</code></td><td>Returns the user-data pointer supplied during registration.</td></tr>
+<tr><td><code>lv_event_send(obj, code, param)</code></td><td>Sends an event manually.</td></tr>
+<tr><td><code>LV_EVENT_CLICKED</code></td><td>The object was clicked.</td></tr>
+<tr><td><code>LV_EVENT_PRESSED</code></td><td>The object was pressed.</td></tr>
+<tr><td><code>LV_EVENT_RELEASED</code></td><td>The object was released.</td></tr>
+<tr><td><code>LV_EVENT_VALUE_CHANGED</code></td><td>The value of a widget changed.</td></tr>
+<tr><td><code>LV_EVENT_DELETE</code></td><td>The object is being deleted.</td></tr>
+</table>
+
+<table class="note" width="100%" cellspacing="0" cellpadding="0">
+<tr><td width="4" bgcolor="#d19a66"></td><td class="notebody" bgcolor="#2a2d33">
+<b>C++ note:</b> Event callbacks are C function pointers. Use static/free functions or another non-capturing callback
+strategy rather than capturing lambdas. Keep callback user data alive for as long as the object can emit events.
+</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="styles"></a>
+<h2>6. Styles and Themes</h2>
+
+<p>
+A style is an <code>lv_style_t</code> containing visual properties such as background color, border, radius, padding,
+text color and font. Styles are assigned to an object part and state. A style pointer is stored by the object, so the
+style must remain alive; static or global style variables are the usual solution.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">static</span> <span class="ty">lv_style_t</span> button_style;
+<span class="kw">static</span> <span class="ty">lv_style_t</span> button_pressed_style;
+
+<span class="kw">void</span> <span class="fn">initialize_styles</span>() {
+    <span class="fn">lv_style_init</span>(&amp;button_style);
+    <span class="fn">lv_style_set_bg_color</span>(&amp;button_style, <span class="fn">lv_color_hex</span>(<span class="num">0x2b2d30</span>));
+    <span class="fn">lv_style_set_bg_opa</span>(&amp;button_style, <span class="cn">LV_OPA_COVER</span>);
+    <span class="fn">lv_style_set_border_color</span>(&amp;button_style, <span class="fn">lv_color_hex</span>(<span class="num">0x3c3f41</span>));
+    <span class="fn">lv_style_set_border_width</span>(&amp;button_style, <span class="num">1</span>);
+    <span class="fn">lv_style_set_radius</span>(&amp;button_style, <span class="num">6</span>);
+    <span class="fn">lv_style_set_text_color</span>(&amp;button_style, <span class="fn">lv_color_hex</span>(<span class="num">0xd4d4d4</span>));
+    <span class="fn">lv_style_set_pad_all</span>(&amp;button_style, <span class="num">6</span>);
+
+    <span class="fn">lv_style_init</span>(&amp;button_pressed_style);
+    <span class="fn">lv_style_set_bg_color</span>(&amp;button_pressed_style, <span class="fn">lv_color_hex</span>(<span class="num">0xcf8e6d</span>));
+}
+
+<span class="kw">void</span> <span class="fn">apply_button_style</span>(<span class="ty">lv_obj_t</span> *button) {
+    <span class="fn">lv_obj_add_style</span>(button, &amp;button_style, <span class="cn">LV_PART_MAIN</span> | <span class="cn">LV_STATE_DEFAULT</span>);
+    <span class="fn">lv_obj_add_style</span>(button, &amp;button_pressed_style, <span class="cn">LV_PART_MAIN</span> | <span class="cn">LV_STATE_PRESSED</span>);
+}</pre></td></tr>
+</table>
+
+<h3>6.1 Parts and states</h3>
+<p>
+A selector is a bitwise OR of a part and one or more states. <code>LV_PART_MAIN</code> and <code>LV_STATE_DEFAULT</code>
+can often be replaced by <code>0</code>. Styles can be cascaded; later styles override properties of earlier styles.
+Some text properties can be inherited from parent objects.
+</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function</th><th>Description</th></tr>
+<tr><td><code>lv_style_init(style)</code></td><td>Initializes a style before properties are set.</td></tr>
+<tr><td><code>lv_style_set_bg_color(style, color)</code></td><td>Sets the background color.</td></tr>
+<tr><td><code>lv_style_set_bg_opa(style, opacity)</code></td><td>Sets background opacity.</td></tr>
+<tr><td><code>lv_style_set_border_color(style, color)</code></td><td>Sets the border color.</td></tr>
+<tr><td><code>lv_style_set_border_width(style, width)</code></td><td>Sets the border width in pixels.</td></tr>
+<tr><td><code>lv_style_set_radius(style, radius)</code></td><td>Sets corner radius.</td></tr>
+<tr><td><code>lv_style_set_text_color(style, color)</code></td><td>Sets text color.</td></tr>
+<tr><td><code>lv_style_set_pad_all(style, value)</code></td><td>Sets padding on all sides.</td></tr>
+<tr><td><code>lv_obj_add_style(obj, style, selector)</code></td><td>Adds a style to a part/state selector.</td></tr>
+<tr><td><code>lv_obj_remove_style(obj, style, selector)</code></td><td>Removes a matching style.</td></tr>
+<tr><td><code>lv_obj_remove_style_all(obj)</code></td><td>Removes all styles, including locally stored geometry properties.</td></tr>
+<tr><td><code>lv_obj_set_style_bg_color(obj, color, selector)</code></td><td>Sets a local background color for one object.</td></tr>
+<tr><td><code>lv_obj_set_style_text_color(obj, color, selector)</code></td><td>Sets a local text color for one object.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="widgets"></a>
+<h2>7. Widgets</h2>
+
+<p>LVGL widgets are created with a parent and configured with widget-specific functions.</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="24%">Widget</th><th width="30%">Create function</th><th>Common functions</th></tr>
+<tr><td>Button</td><td><code>lv_btn_create(parent)</code></td><td><code>lv_obj_add_event_cb</code>, common object functions</td></tr>
+<tr><td>Label</td><td><code>lv_label_create(parent)</code></td><td><code>lv_label_set_text</code>, <code>lv_label_set_text_fmt</code>, <code>lv_label_set_long_mode</code></td></tr>
+<tr><td>Slider</td><td><code>lv_slider_create(parent)</code></td><td><code>lv_slider_set_range</code>, <code>lv_slider_set_value</code>, <code>lv_slider_get_value</code></td></tr>
+<tr><td>Bar</td><td><code>lv_bar_create(parent)</code></td><td><code>lv_bar_set_range</code>, <code>lv_bar_set_value</code>, <code>lv_bar_get_value</code></td></tr>
+<tr><td>Switch</td><td><code>lv_switch_create(parent)</code></td><td>Object checked state and <code>LV_EVENT_VALUE_CHANGED</code></td></tr>
+<tr><td>Checkbox</td><td><code>lv_checkbox_create(parent)</code></td><td><code>lv_checkbox_set_text</code>, checked state</td></tr>
+<tr><td>Arc</td><td><code>lv_arc_create(parent)</code></td><td><code>lv_arc_set_range</code>, <code>lv_arc_set_value</code>, <code>lv_arc_set_bg_angles</code></td></tr>
+<tr><td>Dropdown</td><td><code>lv_dropdown_create(parent)</code></td><td><code>lv_dropdown_set_options</code>, <code>lv_dropdown_set_selected</code>, <code>lv_dropdown_get_selected</code></td></tr>
+<tr><td>Table</td><td><code>lv_table_create(parent)</code></td><td><code>lv_table_set_cell_value</code>, <code>lv_table_set_col_width</code></td></tr>
+</table>
+
+<h3>7.1 Button and label</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">lv_obj_t</span> *button = <span class="fn">lv_btn_create</span>(<span class="fn">lv_scr_act</span>());
+<span class="fn">lv_obj_set_size</span>(button, <span class="num">120</span>, <span class="num">40</span>);
+<span class="fn">lv_obj_center</span>(button);
+
+<span class="ty">lv_obj_t</span> *label = <span class="fn">lv_label_create</span>(button);
+<span class="fn">lv_label_set_text</span>(label, <span class="str">"EV3"</span>);
+<span class="fn">lv_obj_center</span>(label);</pre></td></tr>
+</table>
+
+<h3>7.2 Slider and value label</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">static</span> <span class="ty">lv_obj_t</span> *value_label;
+
+<span class="kw">static</span> <span class="kw">void</span> <span class="fn">slider_event</span>(<span class="ty">lv_event_t</span> *e) {
+    <span class="ty">lv_obj_t</span> *slider = <span class="kw">static_cast</span>&lt;<span class="ty">lv_obj_t</span> *&gt;(<span class="fn">lv_event_get_target</span>(e));
+    <span class="kw">int</span> value = <span class="fn">lv_slider_get_value</span>(slider);
+    <span class="fn">lv_label_set_text_fmt</span>(value_label, <span class="str">"%d"</span>, value);
+}
+
+<span class="kw">void</span> <span class="fn">create_slider</span>() {
+    <span class="ty">lv_obj_t</span> *slider = <span class="fn">lv_slider_create</span>(<span class="fn">lv_scr_act</span>());
+    <span class="fn">lv_slider_set_range</span>(slider, <span class="num">0</span>, <span class="num">100</span>);
+    <span class="fn">lv_slider_set_value</span>(slider, <span class="num">25</span>, <span class="cn">LV_ANIM_OFF</span>);
+    <span class="fn">lv_obj_set_width</span>(slider, <span class="num">150</span>);
+    <span class="fn">lv_obj_center</span>(slider);
+    <span class="fn">lv_obj_add_event_cb</span>(slider, slider_event, <span class="cn">LV_EVENT_VALUE_CHANGED</span>, <span class="kw">nullptr</span>);
+
+    value_label = <span class="fn">lv_label_create</span>(<span class="fn">lv_scr_act</span>());
+    <span class="fn">lv_label_set_text</span>(value_label, <span class="str">"25"</span>);
+    <span class="fn">lv_obj_align_to</span>(value_label, slider, <span class="cn">LV_ALIGN_OUT_TOP_MID</span>, <span class="num">0</span>, <span class="num">-8</span>);
+}</pre></td></tr>
+</table>
+
+<h3>7.3 Switch and checkbox</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="ty">lv_obj_t</span> *enabled = <span class="fn">lv_switch_create</span>(<span class="fn">lv_scr_act</span>());
+<span class="fn">lv_obj_add_state</span>(enabled, <span class="cn">LV_STATE_CHECKED</span>);
+
+<span class="ty">lv_obj_t</span> *check = <span class="fn">lv_checkbox_create</span>(<span class="fn">lv_scr_act</span>());
+<span class="fn">lv_checkbox_set_text</span>(check, <span class="str">"Enable motor"</span>);
+<span class="fn">lv_obj_align_to</span>(check, enabled, <span class="cn">LV_ALIGN_OUT_BOTTOM_MID</span>, <span class="num">0</span>, <span class="num">8</span>);</pre></td></tr>
+</table>
+
+<h3>7.4 Arc, dropdown and table</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function</th><th>Description</th></tr>
+<tr><td><code>lv_arc_set_range(arc, min, max)</code></td><td>Sets the arc value range.</td></tr>
+<tr><td><code>lv_arc_set_value(arc, value, animation)</code></td><td>Sets the arc value, optionally animated.</td></tr>
+<tr><td><code>lv_arc_set_bg_angles(arc, start, end)</code></td><td>Sets the background arc angles.</td></tr>
+<tr><td><code>lv_dropdown_set_options(dropdown, options, direction)</code></td><td>Sets newline-separated options.</td></tr>
+<tr><td><code>lv_dropdown_set_selected(dropdown, index)</code></td><td>Selects an option by index.</td></tr>
+<tr><td><code>lv_dropdown_get_selected(dropdown)</code></td><td>Returns the selected option index.</td></tr>
+<tr><td><code>lv_table_set_cell_value(table, row, column, text)</code></td><td>Sets one table cell.</td></tr>
+<tr><td><code>lv_table_set_col_width(table, column, width)</code></td><td>Sets a column width in pixels.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="layout"></a>
+<h2>8. Layout and Alignment</h2>
+
+<p>
+For small EV3 interfaces, explicit positions and alignment functions are often sufficient. Alignment can refer to the
+parent or to another object. Offsets are applied after the selected alignment.
+</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="fn">lv_obj_align</span>(button, <span class="kw">nullptr</span>, <span class="cn">LV_ALIGN_CENTER</span>, <span class="num">0</span>, <span class="num">0</span>);
+<span class="fn">lv_obj_align_to</span>(label, button, <span class="cn">LV_ALIGN_CENTER</span>, <span class="num">0</span>, <span class="num">0</span>);
+<span class="fn">lv_obj_align_to</span>(status, button, <span class="cn">LV_ALIGN_OUT_BOTTOM_MID</span>, <span class="num">0</span>, <span class="num">6</span>);</pre></td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Constant</th><th>Meaning</th></tr>
+<tr><td><code>LV_ALIGN_CENTER</code></td><td>Center horizontally and vertically.</td></tr>
+<tr><td><code>LV_ALIGN_TOP_MID</code></td><td>Top center.</td></tr>
+<tr><td><code>LV_ALIGN_BOTTOM_MID</code></td><td>Bottom center.</td></tr>
+<tr><td><code>LV_ALIGN_LEFT_MID</code></td><td>Left center.</td></tr>
+<tr><td><code>LV_ALIGN_RIGHT_MID</code></td><td>Right center.</td></tr>
+<tr><td><code>LV_ALIGN_OUT_TOP_MID</code></td><td>Above the base object, centered horizontally.</td></tr>
+<tr><td><code>LV_ALIGN_OUT_BOTTOM_MID</code></td><td>Below the base object, centered horizontally.</td></tr>
+<tr><td><code>LV_ALIGN_OUT_LEFT_MID</code></td><td>Left of the base object, centered vertically.</td></tr>
+<tr><td><code>LV_ALIGN_OUT_RIGHT_MID</code></td><td>Right of the base object, centered vertically.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="timers"></a>
+<h2>9. Timers and Animations</h2>
+
+<h3>9.1 Periodic timers</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">static</span> <span class="kw">void</span> <span class="fn">refresh_status</span>(<span class="ty">lv_timer_t</span> *timer) {
+    <span class="cm">// Read hardware or update a widget here.</span>
+    <span class="cm">// timer-&gt;user_data can be used for application data.</span>
+}
+
+<span class="ty">lv_timer_t</span> *timer = <span class="fn">lv_timer_create</span>(refresh_status, <span class="num">100</span>, <span class="kw">nullptr</span>);
+<span class="cm">// Later: lv_timer_pause(timer), lv_timer_resume(timer), lv_timer_del(timer).</span></pre></td></tr>
+</table>
+
+<h3>9.2 Simple property animation</h3>
+<p>The following example animates the background opacity of an object. The execution callback adapts LVGL's animation
+callback to the object style function.</p>
+
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">C++</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">static</span> <span class="kw">void</span> <span class="fn">set_opacity</span>(<span class="kw">void</span> *object, <span class="kw">int32_t</span> value) {
+    <span class="fn">lv_obj_set_style_bg_opa</span>(<span class="kw">static_cast</span>&lt;<span class="ty">lv_obj_t</span> *&gt;(object), value, <span class="cn">LV_PART_MAIN</span>);
+}
+
+<span class="kw">void</span> <span class="fn">fade_object</span>(<span class="ty">lv_obj_t</span> *object) {
+    <span class="ty">lv_anim_t</span> animation;
+    <span class="fn">lv_anim_init</span>(&amp;animation);
+    <span class="fn">lv_anim_set_var</span>(&amp;animation, object);
+    <span class="fn">lv_anim_set_exec_cb</span>(&amp;animation, set_opacity);
+    <span class="fn">lv_anim_set_values</span>(&amp;animation, <span class="cn">LV_OPA_COVER</span>, <span class="cn">LV_OPA_TRANSP</span>);
+    <span class="fn">lv_anim_set_time</span>(&amp;animation, <span class="num">300</span>);
+    <span class="fn">lv_anim_start</span>(&amp;animation);
+}</pre></td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="constants"></a>
+<h2>10. Constants Reference</h2>
+
+<h3>10.1 Event codes</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Constant</th><th>Description</th></tr>
+<tr><td><code>LV_EVENT_ALL</code></td><td>Register for all events.</td></tr>
+<tr><td><code>LV_EVENT_CLICKED</code></td><td>Clicked.</td></tr>
+<tr><td><code>LV_EVENT_PRESSED</code></td><td>Pressed.</td></tr>
+<tr><td><code>LV_EVENT_RELEASED</code></td><td>Released.</td></tr>
+<tr><td><code>LV_EVENT_VALUE_CHANGED</code></td><td>Value changed.</td></tr>
+<tr><td><code>LV_EVENT_DELETE</code></td><td>Object is being deleted.</td></tr>
+<tr><td><code>LV_EVENT_DRAW_PART_BEGIN</code></td><td>Drawing of a part begins.</td></tr>
+<tr><td><code>LV_EVENT_DRAW_PART_END</code></td><td>Drawing of a part ends.</td></tr>
+</table>
+
+<h3>10.2 States</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Constant</th><th>Description</th></tr>
+<tr><td><code>LV_STATE_DEFAULT</code></td><td>Normal state; often written as <code>0</code>.</td></tr>
+<tr><td><code>LV_STATE_CHECKED</code></td><td>Checked or toggled.</td></tr>
+<tr><td><code>LV_STATE_FOCUSED</code></td><td>Focused by input.</td></tr>
+<tr><td><code>LV_STATE_FOCUS_KEY</code></td><td>Focused by keypad/encoder.</td></tr>
+<tr><td><code>LV_STATE_EDITED</code></td><td>Being edited by an encoder.</td></tr>
+<tr><td><code>LV_STATE_PRESSED</code></td><td>Currently pressed.</td></tr>
+<tr><td><code>LV_STATE_SCROLLED</code></td><td>Currently being scrolled.</td></tr>
+<tr><td><code>LV_STATE_DISABLED</code></td><td>Disabled.</td></tr>
+</table>
+
+<h3>10.3 Parts and flags</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Constant</th><th>Description</th></tr>
+<tr><td><code>LV_PART_MAIN</code></td><td>Main object part.</td></tr>
+<tr><td><code>LV_PART_SCROLLBAR</code></td><td>Scrollbar part.</td></tr>
+<tr><td><code>LV_PART_INDICATOR</code></td><td>Indicator part, for example a slider indicator.</td></tr>
+<tr><td><code>LV_PART_KNOB</code></td><td>Knob or handle part.</td></tr>
+<tr><td><code>LV_PART_SELECTED</code></td><td>Selected item or section.</td></tr>
+<tr><td><code>LV_PART_ITEMS</code></td><td>Repeated items, for example table cells.</td></tr>
+<tr><td><code>LV_OBJ_FLAG_HIDDEN</code></td><td>Hides the object.</td></tr>
+<tr><td><code>LV_OBJ_FLAG_CLICKABLE</code></td><td>Allows pointer input.</td></tr>
+<tr><td><code>LV_OBJ_FLAG_SCROLLABLE</code></td><td>Allows scrolling.</td></tr>
+<tr><td><code>LV_OBJ_FLAG_CHECKABLE</code></td><td>Allows checked state toggling.</td></tr>
+</table>
+
+<h3>10.4 Other useful values</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Constant</th><th>Description</th></tr>
+<tr><td><code>LV_ANIM_OFF</code> / <code>LV_ANIM_ON</code></td><td>Disable or enable widget value animation.</td></tr>
+<tr><td><code>LV_OPA_TRANSP</code> / <code>LV_OPA_COVER</code></td><td>Fully transparent / fully opaque.</td></tr>
+<tr><td><code>LV_LABEL_LONG_WRAP</code></td><td>Wrap long label text.</td></tr>
+<tr><td><code>LV_LABEL_LONG_SCROLL</code></td><td>Scroll long label text.</td></tr>
+<tr><td><code>LV_LABEL_LONG_DOT</code></td><td>Shorten long label text with a dot.</td></tr>
+<tr><td><code>LV_DIR_HOR</code> / <code>LV_DIR_VER</code> / <code>LV_DIR_ALL</code></td><td>Horizontal / vertical / all directions.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<hr>
+<p class="footer">lvgl.h C/C++ documentation &ndash; API baseline LVGL 8.3.x. LVGL is an open-source embedded graphics library.</p>
+
+</body>
+</html>

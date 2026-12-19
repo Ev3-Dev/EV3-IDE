@@ -31,7 +31,7 @@ class LeftSidebar(QFrame):
         # -------- Button-Leiste --------
         self.dropdown = IDEComboBox(self.files_widget.set_file_interaction_enabled, self)
         self.dropdown.setObjectName("left_sidebar_dropdown")
-        self.dropdown.addItems(["Files", "EV3 State", "Libraries"])
+        self.dropdown.addItems(["Files", "EV3 State", "Docs"])
 
         # -------- Content-Area --------
         self.buttons_layout = QHBoxLayout()

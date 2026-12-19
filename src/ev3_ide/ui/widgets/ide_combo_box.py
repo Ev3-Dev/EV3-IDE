@@ -23,7 +23,7 @@ class IDEComboBox(QComboBox):
         QApplication.instance().installEventFilter(self)
 
     def _build_popup(self):
-        for index, text in enumerate(["Files", "EV3 State", "Libraries"]):
+        for index, text in enumerate(["Files", "EV3 State", "Docs"]):
             button = QPushButton(f"  {text}")
             button.setFixedHeight(26)
             button.setObjectName("combo_item")
