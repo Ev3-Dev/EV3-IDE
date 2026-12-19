@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="e-pro-title">
+  <title id="e-pro-title">E professional IDE logo</title>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#171a1f" stroke="#343a42" stroke-width="1.5"/>
+  <circle cx="12" cy="12" r="20" fill="#5c9fd8" opacity="0.22"/>
+  <rect x="34" y="-8" width="42" height="42" rx="12" fill="#c77dbb" opacity="0.16" transform="rotate(35 55 13)"/>
+  <circle cx="53" cy="52" r="15" fill="#6aab73" opacity="0.16"/>
+  <circle cx="9" cy="53" r="10" fill="#cf8e6d" opacity="0.18"/>
+  <g fill="#f1f3f5">
+    <rect x="20" y="14" width="7" height="36" rx="2.5"/>
+    <rect x="20" y="14" width="25" height="7" rx="2.5"/>
+    <rect x="20" y="28.5" width="20" height="7" rx="2.5"/>
+    <rect x="20" y="43" width="25" height="7" rx="2.5"/>
+  </g>
+  <rect x="47" y="12" width="7" height="7" rx="2" fill="#cf8e6d" transform="rotate(45 50.5 15.5)"/>
+</svg>

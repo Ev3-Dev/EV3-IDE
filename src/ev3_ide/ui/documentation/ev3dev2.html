@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ev3dev2 (Python) - API Reference</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { background-color: #1e1f22; color: #d4d4d4; font-family: 'Segoe UI'; }
+p, li, td, th, pre, div { color: #d4d4d4; }
+pre { background-color: #2b2d30; margin: 0px; padding: 0px; font-family: 'JetBrains Mono NL'; }
+</style>
+</head>
+<body bgcolor="#1e1f22" text="#d4d4d4" link="#4fa8ff" vlink="#4fa8ff" style="background-color:#1e1f22;color:#d4d4d4;">
+
+<a name="top"></a>
+<h1 style="margin-top:28px;">ev3dev2 (Python) &ndash; API Reference</h1>
+<p class="subtitle">Hardware classes, methods, properties, constants and units of the ev3dev2 v2 Python API.</p>
+
+<p>
+This reference covers the public hardware API of ev3dev2: devices, motors and motor groups, sensors,
+buttons, LEDs, power supply, sound, display, console, ports and wheels. Tables list the public names;
+inheritance is shown instead of repeating identical methods in every subclass. Ordinary Python object
+methods are not repeated. The examples use the ev3dev2 v2 API.
+</p>
+
+<h2>Chapters</h2>
+<table class="toc" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="40">#</th><th width="210">Chapter</th><th>Contents</th></tr>
+<tr><td class="tocnum">1</td><td><a href="#device">Device and helpers</a></td><td>Base device, attribute helpers and device discovery</td></tr>
+<tr><td class="tocnum">2</td><td><a href="#units">Motor units</a></td><td>SpeedValue and all speed unit classes</td></tr>
+<tr><td class="tocnum">3</td><td><a href="#motor">Motor base class</a></td><td>Constants, properties and methods of Motor</td></tr>
+<tr><td class="tocnum">4</td><td><a href="#motors">Other motors and groups</a></td><td>DC, servo, linear, MotorSet, MoveTank, MoveSteering, MoveJoystick and MoveDifferential</td></tr>
+<tr><td class="tocnum">5</td><td><a href="#sensor">Sensor base and I2C</a></td><td>Generic Sensor and I2cSensor APIs</td></tr>
+<tr><td class="tocnum">6</td><td><a href="#legosensors">LEGO sensors</a></td><td>Touch, color, ultrasonic, gyro, infrared, sound and light sensors</td></tr>
+<tr><td class="tocnum">7</td><td><a href="#buttons">Buttons</a></td><td>Button properties, events and wait methods</td></tr>
+<tr><td class="tocnum">8</td><td><a href="#leds">LEDs and power</a></td><td>Led, Leds, animations and PowerSupply</td></tr>
+<tr><td class="tocnum">9</td><td><a href="#sounddisplay">Sound, display and console</a></td><td>Sound, Display, fonts and Console</td></tr>
+<tr><td class="tocnum">10</td><td><a href="#portswheels">Ports and wheels</a></td><td>LegoPort, port names and wheel classes</td></tr>
+<tr><td class="tocnum">11</td><td><a href="#examples">Examples and notes</a></td><td>Practical examples and API notes</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<a name="device"></a>
+<h2>1. Device and helpers</h2>
+
+<p>All hardware device classes inherit from <code>ev3dev2.Device</code>. The low-level attribute methods are
+mainly used by the library itself, but they are public and are listed here for completeness.</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>Device(class_name, name_pattern='*', name_exact=False, **kwargs)</code></td><td>Finds a device matching the class, name pattern and optional attributes.</td></tr>
+<tr><td><code>device_index</code> (property)</td><td>Numeric index at the end of the sysfs device name.</td></tr>
+<tr><td><code>__str__()</code>, <code>__repr__()</code></td><td>String representations of the device.</td></tr>
+<tr><td><code>__lt__(other)</code></td><td>Allows devices to be sorted by their string representation.</td></tr>
+<tr><td><code>get_attr_int(attribute, name)</code></td><td>Reads an attribute as an integer.</td></tr>
+<tr><td><code>get_cached_attr_int(filehandle, keyword)</code></td><td>Reads and caches an integer attribute.</td></tr>
+<tr><td><code>set_attr_int(attribute, name, value)</code></td><td>Writes an integer attribute.</td></tr>
+<tr><td><code>set_attr_raw(attribute, name, value)</code></td><td>Writes a raw attribute value.</td></tr>
+<tr><td><code>get_attr_string(attribute, name)</code></td><td>Reads an attribute as a string.</td></tr>
+<tr><td><code>get_cached_attr_string(filehandle, keyword)</code></td><td>Reads and caches a string attribute.</td></tr>
+<tr><td><code>set_attr_string(attribute, name, value)</code></td><td>Writes a string attribute.</td></tr>
+<tr><td><code>get_attr_line(attribute, name)</code></td><td>Reads a complete attribute line.</td></tr>
+<tr><td><code>get_attr_set(attribute, name)</code></td><td>Parses a space-separated attribute list.</td></tr>
+<tr><td><code>get_cached_attr_set(filehandle, keyword)</code></td><td>Reads and caches a parsed attribute set.</td></tr>
+<tr><td><code>get_attr_from_set(attribute, name)</code></td><td>Returns the selected entry from a set-valued attribute.</td></tr>
+</table>
+
+<h3>1.1 Device discovery functions</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Function</th><th>Description</th></tr>
+<tr><td><code>list_device_names(class_path, name_pattern, **kwargs)</code></td><td>Generator of matching device names below a sysfs class path.</td></tr>
+<tr><td><code>list_devices(class_name, name_pattern, **kwargs)</code></td><td>Generator of matching Device objects.</td></tr>
+<tr><td><code>list_motors(name_pattern='*', **kwargs)</code></td><td>Generator of matching tacho motors.</td></tr>
+<tr><td><code>list_sensors(name_pattern='sensor*', **kwargs)</code></td><td>Generator of matching sensors.</td></tr>
+</table>
+
+<p>Relevant exceptions include <code>DeviceNotFound</code>, <code>DeviceNotDefined</code> and <code>ThreadNotRunning</code>.</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="units"></a>
+<h2>2. Motor units</h2>
+
+<p>Motor methods accept either a number (interpreted as a percentage) or a <code>SpeedValue</code> object.
+<code>speed_to_speedvalue(speed, desc=None)</code> converts a plain number to <code>SpeedPercent</code>.</p>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Class</th><th>Constructor and purpose</th></tr>
+<tr><td><code>SpeedValue</code></td><td>Base class for speed units; not normally instantiated directly.</td></tr>
+<tr><td><code>SpeedPercent(percent, desc=None)</code></td><td>Speed as a percentage of maximum motor speed, from -100 to 100.</td></tr>
+<tr><td><code>SpeedNativeUnits(native_counts, desc=None)</code></td><td>Speed in tacho counts per second.</td></tr>
+<tr><td><code>SpeedRPS(rotations_per_second, desc=None)</code></td><td>Speed in rotations per second.</td></tr>
+<tr><td><code>SpeedRPM(rotations_per_minute, desc=None)</code></td><td>Speed in rotations per minute.</td></tr>
+<tr><td><code>SpeedDPS(degrees_per_second, desc=None)</code></td><td>Speed in degrees per second.</td></tr>
+<tr><td><code>SpeedDPM(degrees_per_minute, desc=None)</code></td><td>Speed in degrees per minute.</td></tr>
+</table>
+
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code>to_native_units(motor)</code></td><td>Converts the speed object to the motor's native tacho counts per second.</td></tr>
+<tr><td><code>__mul__(other)</code></td><td>Multiplies the unit value by an int or float.</td></tr>
+<tr><td><code>__rmul__(other)</code></td><td>Supports multiplication with the operand on the left.</td></tr>
+<tr><td><code>__str__()</code></td><td>Returns a readable representation including the unit.</td></tr>
+<tr><td><code>__eq__(), __ne__(), __lt__(), __le__(), __gt__(), __ge__()</code></td><td>Comparison operations based on native units.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="motor"></a>
+<h2>3. Motor base class</h2>
+
+<p><code>Motor(address=None, name_pattern='*', name_exact=False, **kwargs)</code> provides the common tacho-motor API.
+<code>LargeMotor</code> and <code>MediumMotor</code> inherit this complete API and only restrict device detection.</p>
+
+<h3>3.1 Constants</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Group</th><th>Constants</th></tr>
+<tr><td>Commands</td><td><code>COMMAND_RUN_FOREVER</code>, <code>COMMAND_RUN_TO_ABS_POS</code>, <code>COMMAND_RUN_TO_REL_POS</code>, <code>COMMAND_RUN_TIMED</code>, <code>COMMAND_RUN_DIRECT</code>, <code>COMMAND_STOP</code>, <code>COMMAND_RESET</code></td></tr>
+<tr><td>Encoder polarity</td><td><code>ENCODER_POLARITY_NORMAL</code>, <code>ENCODER_POLARITY_INVERSED</code></td></tr>
+<tr><td>Motor polarity</td><td><code>POLARITY_NORMAL</code>, <code>POLARITY_INVERSED</code></td></tr>
+<tr><td>State flags</td><td><code>STATE_RUNNING</code>, <code>STATE_RAMPING</code>, <code>STATE_HOLDING</code>, <code>STATE_OVERLOADED</code>, <code>STATE_STALLED</code></td></tr>
+<tr><td>Stop actions</td><td><code>STOP_ACTION_COAST</code>, <code>STOP_ACTION_BRAKE</code>, <code>STOP_ACTION_HOLD</code></td></tr>
+<tr><td>Class information</td><td><code>SYSTEM_CLASS_NAME = 'tacho-motor'</code>, <code>SYSTEM_DEVICE_NAME_CONVENTION = '*'</code></td></tr>
+</table>
+
+<h3>3.2 Properties</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Property</th><th>Description</th></tr>
+<tr><td><code>address</code></td><td>Port name of the connected motor.</td></tr>
+<tr><td><code>command</code> (write-only)</td><td>Sends a command to the motor controller.</td></tr>
+<tr><td><code>commands</code></td><td>Commands supported by the controller.</td></tr>
+<tr><td><code>count_per_rot</code></td><td>Tacho counts per rotation; rotation motors only.</td></tr>
+<tr><td><code>count_per_m</code></td><td>Tacho counts per meter; linear motors only.</td></tr>
+<tr><td><code>driver_name</code></td><td>Name of the motor driver.</td></tr>
+<tr><td><code>duty_cycle</code></td><td>Current duty cycle from -100 to 100.</td></tr>
+<tr><td><code>duty_cycle_sp</code> (read/write)</td><td>Duty-cycle setpoint from -100 to 100.</td></tr>
+<tr><td><code>full_travel_count</code></td><td>Total travel in tacho counts; linear motors only.</td></tr>
+<tr><td><code>polarity</code> (read/write)</td><td><code>normal</code> or <code>inversed</code>.</td></tr>
+<tr><td><code>position</code> (read/write)</td><td>Current encoder position in tacho counts.</td></tr>
+<tr><td><code>position_p</code>, <code>position_i</code>, <code>position_d</code> (read/write)</td><td>Position PID proportional, integral and derivative constants.</td></tr>
+<tr><td><code>position_sp</code> (read/write)</td><td>Target position for absolute or relative position commands.</td></tr>
+<tr><td><code>max_speed</code></td><td>Maximum accepted <code>speed_sp</code> value.</td></tr>
+<tr><td><code>speed</code></td><td>Current speed in tacho counts per second.</td></tr>
+<tr><td><code>speed_sp</code> (read/write)</td><td>Target speed in tacho counts per second.</td></tr>
+<tr><td><code>ramp_up_sp</code>, <code>ramp_down_sp</code> (read/write)</td><td>Acceleration and deceleration ramp times in milliseconds.</td></tr>
+<tr><td><code>speed_p</code>, <code>speed_i</code>, <code>speed_d</code> (read/write)</td><td>Speed PID proportional, integral and derivative constants.</td></tr>
+<tr><td><code>state</code></td><td>Current state flags: running, ramping, holding, overloaded, stalled.</td></tr>
+<tr><td><code>stop_action</code> (read/write)</td><td>Current stop action: coast, brake or hold.</td></tr>
+<tr><td><code>stop_actions</code></td><td>Stop actions supported by the controller.</td></tr>
+<tr><td><code>time_sp</code> (read/write)</td><td>Run time for <code>run-timed</code> in milliseconds.</td></tr>
+<tr><td><code>is_running</code>, <code>is_ramping</code>, <code>is_holding</code>, <code>is_overloaded</code>, <code>is_stalled</code></td><td>Boolean convenience properties for the corresponding state flags.</td></tr>
+<tr><td><code>degrees</code>, <code>rotations</code></td><td>Position converted to degrees or rotations.</td></tr>
+<tr><td><code>max_rps</code>, <code>max_rpm</code>, <code>max_dps</code>, <code>max_dpm</code></td><td>Maximum speed expressed in rotations/second, rotations/minute, degrees/second and degrees/minute.</td></tr>
+</table>
+
+<h3>3.3 Methods</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code>run_forever(**kwargs)</code></td><td>Runs until another command is sent.</td></tr>
+<tr><td><code>run_to_abs_pos(**kwargs)</code></td><td>Runs to the absolute position in <code>position_sp</code>.</td></tr>
+<tr><td><code>run_to_rel_pos(**kwargs)</code></td><td>Runs relative to the current position using <code>position_sp</code>.</td></tr>
+<tr><td><code>run_timed(**kwargs)</code></td><td>Runs for <code>time_sp</code> milliseconds.</td></tr>
+<tr><td><code>run_direct(**kwargs)</code></td><td>Runs using <code>duty_cycle_sp</code>; changes apply immediately.</td></tr>
+<tr><td><code>stop(**kwargs)</code></td><td>Stops using the current <code>stop_action</code>.</td></tr>
+<tr><td><code>reset(**kwargs)</code></td><td>Stops and resets motor attributes to defaults.</td></tr>
+<tr><td><code>off(brake=True)</code></td><td>Stops the motor, selecting hold or coast behavior.</td></tr>
+<tr><td><code>wait(cond, timeout=None)</code></td><td>Waits until <code>cond(self.state)</code> is true; returns false on timeout.</td></tr>
+<tr><td><code>wait_until_not_moving(timeout=None)</code></td><td>Waits until the motor is not running or is stalled.</td></tr>
+<tr><td><code>wait_until(s, timeout=None)</code></td><td>Waits until state flag <code>s</code> is present.</td></tr>
+<tr><td><code>wait_while(s, timeout=None)</code></td><td>Waits until state flag <code>s</code> is no longer present.</td></tr>
+<tr><td><code>on_for_rotations(speed, rotations, brake=True, block=True)</code></td><td>Runs for a number of rotations.</td></tr>
+<tr><td><code>on_for_degrees(speed, degrees, brake=True, block=True)</code></td><td>Runs for a number of degrees.</td></tr>
+<tr><td><code>on_to_position(speed, position, brake=True, block=True)</code></td><td>Runs to an absolute position.</td></tr>
+<tr><td><code>on_for_seconds(speed, seconds, brake=True, block=True)</code></td><td>Runs for a specified time.</td></tr>
+<tr><td><code>on(speed, brake=True, block=False)</code></td><td>Runs continuously; unlike the other on-for methods, block defaults to false.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="motors"></a>
+<h2>4. Other motors and motor groups</h2>
+
+<h3>4.1 LargeMotor, MediumMotor and linear motors</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Class</th><th>API</th></tr>
+<tr><td><code>LargeMotor</code></td><td>Inherits the complete <code>Motor</code> API; only initializes successfully for a large motor.</td></tr>
+<tr><td><code>MediumMotor</code></td><td>Inherits the complete <code>Motor</code> API; only initializes successfully for a medium motor.</td></tr>
+<tr><td><code>ActuonixL1250Motor</code></td><td>Inherits the complete <code>Motor</code> API; detects an Actuonix L12 50 linear servo motor.</td></tr>
+<tr><td><code>ActuonixL12100Motor</code></td><td>Inherits the complete <code>Motor</code> API; detects an Actuonix L12 100 linear servo motor.</td></tr>
+</table>
+
+<h3>4.2 DcMotor</h3>
+<p><code>DcMotor</code> controls DC motors without encoder feedback.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Constants</th><th>Properties</th><th>Methods</th></tr>
+<tr><td><code>COMMAND_RUN_FOREVER</code>, <code>COMMAND_RUN_TIMED</code>, <code>COMMAND_RUN_DIRECT</code>, <code>COMMAND_STOP</code>, <code>POLARITY_NORMAL</code>, <code>POLARITY_INVERSED</code></td><td><code>address</code>, <code>command</code>, <code>commands</code>, <code>driver_name</code>, <code>duty_cycle</code>, <code>duty_cycle_sp</code>, <code>polarity</code>, <code>ramp_down_sp</code>, <code>ramp_up_sp</code>, <code>state</code>, <code>stop_action</code>, <code>stop_actions</code>, <code>time_sp</code></td><td><code>run_direct(**kwargs)</code>, <code>run_forever(**kwargs)</code>, <code>run_timed(**kwargs)</code>, <code>stop(**kwargs)</code></td></tr>
+</table>
+
+<h3>4.3 ServoMotor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Constants</th><th>Properties</th><th>Methods</th></tr>
+<tr><td><code>COMMAND_RUN</code>, <code>COMMAND_FLOAT</code>, <code>POLARITY_NORMAL</code>, <code>POLARITY_INVERSED</code></td><td><code>address</code>, <code>command</code>, <code>driver_name</code>, <code>max_pulse_sp</code>, <code>mid_pulse_sp</code>, <code>min_pulse_sp</code>, <code>polarity</code>, <code>position_sp</code>, <code>rate_sp</code>, <code>state</code></td><td><code>run(**kwargs)</code>, <code>float(**kwargs)</code></td></tr>
+</table>
+
+<h3>4.4 MotorSet</h3>
+<p><code>MotorSet(motor_specs, desc=None)</code> controls several motors together. <code>motors</code> is the port-to-motor dictionary and <code>desc</code> is an optional description. <code>WAIT_RUNNING_TIMEOUT</code> is the running-state timeout used by the group.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>is_holding</code>, <code>is_overloaded</code>, <code>is_ramping</code>, <code>is_running</code>, <code>is_stalled</code></td><td>Group state properties; an optional motor selection can be supplied.</td></tr>
+<tr><td><code>off(motors=None, brake=True)</code></td><td>Stops the selected motors immediately.</td></tr>
+<tr><td><code>stop(motors=None, brake=True)</code></td><td>Deprecated alias of <code>off()</code>.</td></tr>
+<tr><td><code>reset(motors=None)</code></td><td>Resets the selected motors.</td></tr>
+<tr><td><code>wait(cond, timeout=None, motors=None)</code></td><td>Waits for a condition on the selected motors.</td></tr>
+<tr><td><code>wait_until(s, timeout=None, motors=None)</code></td><td>Waits for a state flag on the selected motors.</td></tr>
+<tr><td><code>wait_while(s, timeout=None, motors=None)</code></td><td>Waits while a state flag is present.</td></tr>
+<tr><td><code>wait_until_not_moving(timeout=None, motors=None)</code></td><td>Waits until the selected motors are not moving.</td></tr>
+<tr><td><code>run_direct(**kwargs)</code>, <code>run_forever(**kwargs)</code>, <code>run_timed(**kwargs)</code>, <code>run_to_abs_pos(**kwargs)</code>, <code>run_to_rel_pos(**kwargs)</code></td><td>Applies the corresponding low-level run command to the group.</td></tr>
+<tr><td><code>set_args(motors=None, **kwargs)</code></td><td>Sets attributes on selected motors.</td></tr>
+<tr><td><code>set_polarity(polarity, motors=None)</code></td><td>Sets polarity on selected motors.</td></tr>
+</table>
+
+<h3>4.5 MoveTank</h3>
+<p><code>MoveTank(left_motor_port, right_motor_port, desc=None, motor_class=LargeMotor)</code> controls two motors independently.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>cs</code> (property)</td><td>Optional color sensor used by line following.</td></tr>
+<tr><td><code>gyro</code> (property)</td><td>Optional gyro sensor used by gyro following and turning.</td></tr>
+<tr><td><code>left_motor</code>, <code>right_motor</code></td><td>The two motor objects.</td></tr>
+<tr><td><code>max_speed</code></td><td>Maximum speed of the left motor, used for speed calculations.</td></tr>
+<tr><td><code>on(left_speed, right_speed)</code></td><td>Starts both motors continuously.</td></tr>
+<tr><td><code>on_for_degrees(left_speed, right_speed, degrees, brake=True, block=True)</code></td><td>Runs both motors for a number of degrees.</td></tr>
+<tr><td><code>on_for_rotations(left_speed, right_speed, rotations, brake=True, block=True)</code></td><td>Runs both motors for a number of rotations.</td></tr>
+<tr><td><code>on_for_seconds(left_speed, right_speed, seconds, brake=True, block=True)</code></td><td>Runs both motors for a specified time.</td></tr>
+<tr><td><code>follow_line(kp, ki, kd, speed, target_light_intensity=None, follow_left_edge=True, white=60, off_line_count_max=20, sleep_time=0.01, follow_for=follow_for_forever, **kwargs)</code></td><td>PID line following using the color sensor.</td></tr>
+<tr><td><code>follow_gyro_angle(kp, ki, kd, speed, target_angle=0, sleep_time=0.01, follow_for=follow_for_forever, **kwargs)</code></td><td>PID following of a target gyro angle.</td></tr>
+<tr><td><code>turn_degrees(speed, target_angle, brake=True, error_margin=2, sleep_time=0.01)</code></td><td>Rotates in place using a gyro sensor.</td></tr>
+<tr><td><code>turn_left(speed, degrees, brake=True, error_margin=2, sleep_time=0.01)</code></td><td>Rotates counter-clockwise in place.</td></tr>
+<tr><td><code>turn_right(speed, degrees, brake=True, error_margin=2, sleep_time=0.01)</code></td><td>Rotates clockwise in place.</td></tr>
+</table>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Inherited from MotorSet</th><th>Names</th></tr>
+<tr><td>State properties</td><td><code>is_holding</code>, <code>is_overloaded</code>, <code>is_ramping</code>, <code>is_running</code>, <code>is_stalled</code></td></tr>
+<tr><td>Stop and reset</td><td><code>off</code>, <code>stop</code>, <code>reset</code></td></tr>
+<tr><td>Run commands</td><td><code>run_direct</code>, <code>run_forever</code>, <code>run_timed</code>, <code>run_to_abs_pos</code>, <code>run_to_rel_pos</code></td></tr>
+<tr><td>Configuration</td><td><code>set_args</code>, <code>set_polarity</code></td></tr>
+<tr><td>Waiting</td><td><code>wait</code>, <code>wait_until</code>, <code>wait_while</code>, <code>wait_until_not_moving</code></td></tr>
+<tr><td>Representation</td><td><code>__str__</code></td></tr>
+</table>
+
+<h3>4.6 MoveSteering</h3>
+<p><code>MoveSteering</code> controls two motors using one steering value from -100 to 100 and one speed value.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code>get_speed_steering(steering, speed)</code></td><td>Calculates the left and right speed setpoints without moving the motors.</td></tr>
+<tr><td><code>on(steering, speed)</code></td><td>Starts continuously using steering and speed.</td></tr>
+<tr><td><code>on_for_degrees(steering, speed, degrees, brake=True, block=True)</code></td><td>Runs according to steering for a number of degrees.</td></tr>
+<tr><td><code>on_for_rotations(steering, speed, rotations, brake=True, block=True)</code></td><td>Runs according to steering for a number of rotations.</td></tr>
+<tr><td><code>on_for_seconds(steering, speed, seconds, brake=True, block=True)</code></td><td>Runs according to steering for a specified time.</td></tr>
+</table>
+<p>It inherits the <code>MoveTank</code> methods <code>follow_line</code>, <code>follow_gyro_angle</code>, <code>turn_degrees</code>, <code>turn_left</code>, <code>turn_right</code>, the properties <code>cs</code> and <code>gyro</code>, and all <code>MotorSet</code> methods.</p>
+
+<h3>4.7 MoveJoystick</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code>on(x, y, radius=100.0)</code></td><td>Converts joystick coordinates to left/right motor speeds and moves the motors.</td></tr>
+<tr><td><code>angle_to_speed_percentage(angle)</code> (static)</td><td>Converts a joystick angle to left and right speed percentages.</td></tr>
+</table>
+<p>It inherits the complete <code>MoveTank</code> and <code>MotorSet</code> APIs.</p>
+
+<h3>4.8 MoveDifferential</h3>
+<p><code>MoveDifferential(left_motor_port, right_motor_port, wheel_class, wheel_distance_mm, desc=None, motor_class=LargeMotor)</code> adds distance, arc and odometry functions.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>wheel</code>, <code>wheel_distance_mm</code></td><td>Wheel object and distance between the wheel midpoints.</td></tr>
+<tr><td><code>circumference_mm</code>, <code>min_circle_radius_mm</code></td><td>Calculated wheel circumference and minimum turning radius.</td></tr>
+<tr><td><code>x_pos_mm</code>, <code>y_pos_mm</code>, <code>theta</code></td><td>Current odometry position and heading.</td></tr>
+<tr><td><code>odometry_thread_run</code></td><td>Flag controlling the odometry thread.</td></tr>
+<tr><td><code>on_for_distance(speed, distance_mm, brake=True, block=True)</code></td><td>Drives straight for a distance in millimeters.</td></tr>
+<tr><td><code>on_arc_right(speed, radius_mm, distance_mm, brake=True, block=True)</code></td><td>Drives clockwise along an arc.</td></tr>
+<tr><td><code>on_arc_left(speed, radius_mm, distance_mm, brake=True, block=True)</code></td><td>Drives counter-clockwise along an arc.</td></tr>
+<tr><td><code>turn_degrees(speed, degrees, brake=True, block=True, error_margin=2, use_gyro=False)</code></td><td>Rotates in place; optionally uses a gyro for accuracy.</td></tr>
+<tr><td><code>turn_right(speed, degrees, brake=True, block=True, error_margin=2, use_gyro=False)</code></td><td>Rotates clockwise in place.</td></tr>
+<tr><td><code>turn_left(speed, degrees, brake=True, block=True, error_margin=2, use_gyro=False)</code></td><td>Rotates counter-clockwise in place.</td></tr>
+<tr><td><code>turn_to_angle(speed, angle_target_degrees, brake=True, block=True, error_margin=2, use_gyro=False)</code></td><td>Rotates in place to a target angle.</td></tr>
+<tr><td><code>odometry_start(theta_degrees_start=90.0, x_pos_start=0.0, y_pos_start=0.0, sleep_time=0.005)</code></td><td>Starts the odometry thread.</td></tr>
+<tr><td><code>odometry_stop()</code></td><td>Signals the odometry thread to stop.</td></tr>
+<tr><td><code>on_to_coordinates(speed, x_target_mm, y_target_mm, brake=True, block=True)</code></td><td>Drives to target coordinates using odometry.</td></tr>
+<tr><td><code>odometry_coordinates_log()</code></td><td>Writes the current odometry angle and position to the log.</td></tr>
+</table>
+<p>It inherits the <code>MoveTank</code> and <code>MotorSet</code> APIs, including line/gyro following, turning, group commands and state properties.</p>
+
+<h3>4.9 Motor helper functions and exceptions</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>follow_for_forever(tank)</code></td><td>Continues line or gyro following indefinitely.</td></tr>
+<tr><td><code>follow_for_ms(tank, ms)</code></td><td>Continues following for the specified number of milliseconds.</td></tr>
+<tr><td><code>SpeedInvalid</code></td><td>Raised for an invalid speed value or unit.</td></tr>
+<tr><td><code>LineFollowErrorLostLine</code></td><td>Raised when line following loses the line.</td></tr>
+<tr><td><code>LineFollowErrorTooFast</code></td><td>Raised when the requested line-following speed is too high.</td></tr>
+<tr><td><code>FollowGyroAngleErrorTooFast</code></td><td>Raised when the requested gyro-following speed is too high.</td></tr>
+<tr><td><code>DeviceNotDefined</code>, <code>ThreadNotRunning</code></td><td>Report missing required devices or a thread that is not running.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="sensor"></a>
+<h2>5. Sensor base and I2C</h2>
+
+<p>All sensor classes inherit from <code>ev3dev2.sensor.Sensor</code>, which in turn inherits <code>Device</code>. The dedicated sensor classes below add their own constants and convenience properties.</p>
+
+<h3>5.1 Sensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>address</code></td><td>Sensor port, for example <code>ev3:in1</code>; I2C sensors can include an I2C address.</td></tr>
+<tr><td><code>command</code> (write-only)</td><td>Sends a command to the sensor.</td></tr>
+<tr><td><code>commands</code></td><td>Valid commands supported by the sensor.</td></tr>
+<tr><td><code>decimals</code></td><td>Number of decimal places of values in the current mode.</td></tr>
+<tr><td><code>driver_name</code></td><td>Sensor driver name.</td></tr>
+<tr><td><code>mode</code> (read/write)</td><td>Current sensor mode; writing selects a mode from <code>modes</code>.</td></tr>
+<tr><td><code>modes</code></td><td>Valid modes for the sensor.</td></tr>
+<tr><td><code>num_values</code></td><td>Number of valid <code>value&lt;N&gt;</code> attributes in the current mode.</td></tr>
+<tr><td><code>units</code></td><td>Units of the measured value, possibly an empty string.</td></tr>
+<tr><td><code>bin_data_format</code></td><td>Raw data format: <code>u8</code>, <code>s8</code>, <code>u16</code>, <code>s16</code>, <code>s16_be</code>, <code>s32</code> or <code>float</code>.</td></tr>
+<tr><td><code>value(n=0)</code></td><td>Returns a fixed-point measured value; check <code>decimals</code> for scaling.</td></tr>
+<tr><td><code>bin_data(fmt=None)</code></td><td>Returns unscaled raw bytes and can unpack them using a struct format.</td></tr>
+</table>
+
+<h3>5.2 I2cSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Property</th><th>Description</th></tr>
+<tr><td><code>fw_version</code></td><td>Firmware version, where supported by I2C/NXT sensors.</td></tr>
+<tr><td><code>poll_ms</code> (read/write)</td><td>Polling period in milliseconds; 0 disables polling and the minimum is 50 ms.</td></tr>
+</table>
+<p><code>I2cSensor</code> inherits the complete <code>Sensor</code> and <code>Device</code> APIs.</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="legosensors"></a>
+<h2>6. LEGO sensors</h2>
+
+<p>Every class in this chapter inherits the complete <code>Sensor</code> and <code>Device</code> APIs from the previous chapters.</p>
+
+<h3>6.1 TouchSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>MODE_TOUCH = 'TOUCH'</code></td><td>Touch button-state mode.</td></tr>
+<tr><td><code>is_pressed</code> (property)</td><td>Boolean indicating whether the sensor is pressed.</td></tr>
+<tr><td><code>wait_for_pressed(timeout_ms=None, sleep_ms=10)</code></td><td>Waits until pressed.</td></tr>
+<tr><td><code>wait_for_released(timeout_ms=None, sleep_ms=10)</code></td><td>Waits until released.</td></tr>
+<tr><td><code>wait_for_bump(timeout_ms=None, sleep_ms=10)</code></td><td>Waits for a press followed by a release within the timeout.</td></tr>
+</table>
+
+<h3>6.2 ColorSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Group</th><th>Names</th></tr>
+<tr><td>Modes</td><td><code>MODE_COL_REFLECT</code>, <code>MODE_COL_AMBIENT</code>, <code>MODE_COL_COLOR</code>, <code>MODE_REF_RAW</code>, <code>MODE_RGB_RAW</code></td></tr>
+<tr><td>Colors</td><td><code>COLOR_NOCOLOR = 0</code>, <code>COLOR_BLACK = 1</code>, <code>COLOR_BLUE = 2</code>, <code>COLOR_GREEN = 3</code>, <code>COLOR_YELLOW = 4</code>, <code>COLOR_RED = 5</code>, <code>COLOR_WHITE = 6</code>, <code>COLOR_BROWN = 7</code></td></tr>
+</table>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>reflected_light_intensity</code></td><td>Reflected light percentage from 0 to 100.</td></tr>
+<tr><td><code>ambient_light_intensity</code></td><td>Ambient light percentage from 0 to 100.</td></tr>
+<tr><td><code>color</code></td><td>Detected color as a numeric value from 0 to 7.</td></tr>
+<tr><td><code>color_name</code></td><td>Detected color as text such as <code>NoColor</code>, <code>Black</code> or <code>Blue</code>.</td></tr>
+<tr><td><code>raw</code></td><td>Raw red, green and blue components as a tuple.</td></tr>
+<tr><td><code>rgb</code></td><td>RGB components scaled to 0–255.</td></tr>
+<tr><td><code>lab</code></td><td>Color in Lab color space.</td></tr>
+<tr><td><code>hsv</code></td><td>Hue, saturation and value.</td></tr>
+<tr><td><code>hls</code></td><td>Hue, luminance and saturation.</td></tr>
+<tr><td><code>red</code>, <code>green</code>, <code>blue</code></td><td>Individual raw color components, nominally in the range 0–1020.</td></tr>
+<tr><td><code>calibrate_white()</code></td><td>Calibrates RGB scaling using a white object.</td></tr>
+</table>
+
+<h3>6.3 UltrasonicSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Group</th><th>Names</th></tr>
+<tr><td>Modes</td><td><code>MODE_US_DIST_CM</code>, <code>MODE_US_DIST_IN</code>, <code>MODE_US_LISTEN</code>, <code>MODE_US_SI_CM</code>, <code>MODE_US_SI_IN</code></td></tr>
+</table>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Property</th><th>Description</th></tr>
+<tr><td><code>distance_centimeters_continuous</code></td><td>Continuous distance measurement in centimeters.</td></tr>
+<tr><td><code>distance_centimeters_ping</code></td><td>Single distance measurement in centimeters; avoid very frequent use.</td></tr>
+<tr><td><code>distance_centimeters</code></td><td>Distance in centimeters; equivalent to the continuous property.</td></tr>
+<tr><td><code>distance_inches_continuous</code></td><td>Continuous distance measurement in inches.</td></tr>
+<tr><td><code>distance_inches_ping</code></td><td>Single distance measurement in inches.</td></tr>
+<tr><td><code>distance_inches</code></td><td>Distance in inches; equivalent to the continuous property.</td></tr>
+<tr><td><code>other_sensor_present</code></td><td>Whether another ultrasonic sensor can be heard nearby.</td></tr>
+</table>
+
+<h3>6.4 GyroSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Group</th><th>Names</th></tr>
+<tr><td>Modes</td><td><code>MODE_GYRO_ANG</code>, <code>MODE_GYRO_RATE</code>, <code>MODE_GYRO_FAS</code>, <code>MODE_GYRO_G_A</code>, <code>MODE_GYRO_CAL</code></td></tr>
+</table>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>angle</code></td><td>Degrees rotated since entering the current mode.</td></tr>
+<tr><td><code>rate</code></td><td>Rotation speed in degrees per second.</td></tr>
+<tr><td><code>angle_and_rate</code></td><td>Angle and rate as a tuple.</td></tr>
+<tr><td><code>calibrate()</code></td><td>Calibrates the sensor; the robot must remain perfectly still.</td></tr>
+<tr><td><code>reset()</code></td><td>Resets the angle to zero on supported EV3 systems; does not fix drift.</td></tr>
+<tr><td><code>wait_until_angle_changed_by(delta, direction_sensitive=False)</code></td><td>Waits until the angle changes by the requested amount.</td></tr>
+<tr><td><code>circle_angle()</code></td><td>Converts the gyro angle to a circular angle.</td></tr>
+</table>
+
+<h3>6.5 InfraredSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Group</th><th>Names</th></tr>
+<tr><td>Modes</td><td><code>MODE_IR_PROX</code>, <code>MODE_IR_SEEK</code>, <code>MODE_IR_REMOTE</code>, <code>MODE_IR_REM_A</code>, <code>MODE_IR_CAL</code></td></tr>
+</table>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>proximity</code></td><td>Estimated proximity as a percentage; 100% is approximately 70 cm.</td></tr>
+<tr><td><code>heading(channel=1)</code></td><td>Heading to the beacon on the selected channel.</td></tr>
+<tr><td><code>distance(channel=1)</code></td><td>Distance to the beacon, or <code>None</code> if not found.</td></tr>
+<tr><td><code>heading_and_distance(channel=1)</code></td><td>Heading and distance as a tuple.</td></tr>
+<tr><td><code>top_left(channel=1)</code>, <code>bottom_left(channel=1)</code>, <code>top_right(channel=1)</code>, <code>bottom_right(channel=1)</code>, <code>beacon(channel=1)</code></td><td>Checks whether the corresponding remote button is pressed.</td></tr>
+<tr><td><code>buttons_pressed(channel=1)</code></td><td>Returns currently pressed buttons; up to two can be identified at once.</td></tr>
+<tr><td><code>process()</code></td><td>Checks button state and invokes changed button handlers.</td></tr>
+</table>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="20%">Channel</th><th>Callback attributes</th></tr>
+<tr><td>1</td><td><code>on_channel1_top_left</code>, <code>on_channel1_bottom_left</code>, <code>on_channel1_top_right</code>, <code>on_channel1_bottom_right</code>, <code>on_channel1_beacon</code></td></tr>
+<tr><td>2</td><td><code>on_channel2_top_left</code>, <code>on_channel2_bottom_left</code>, <code>on_channel2_top_right</code>, <code>on_channel2_bottom_right</code>, <code>on_channel2_beacon</code></td></tr>
+<tr><td>3</td><td><code>on_channel3_top_left</code>, <code>on_channel3_bottom_left</code>, <code>on_channel3_top_right</code>, <code>on_channel3_bottom_right</code>, <code>on_channel3_beacon</code></td></tr>
+<tr><td>4</td><td><code>on_channel4_top_left</code>, <code>on_channel4_bottom_left</code>, <code>on_channel4_top_right</code>, <code>on_channel4_bottom_right</code>, <code>on_channel4_beacon</code></td></tr>
+</table>
+
+<h3>6.6 SoundSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>MODE_DB</code>, <code>MODE_DBA</code></td><td>Sound pressure modes with flat and A weighting.</td></tr>
+<tr><td><code>sound_pressure</code></td><td>Sound pressure percentage with flat weighting.</td></tr>
+<tr><td><code>sound_pressure_low</code></td><td>Sound pressure percentage with A weighting.</td></tr>
+</table>
+
+<h3>6.7 LightSensor</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>MODE_REFLECT</code>, <code>MODE_AMBIENT</code></td><td>Reflected-light and ambient-light modes.</td></tr>
+<tr><td><code>reflected_light_intensity</code></td><td>Reflected light percentage.</td></tr>
+<tr><td><code>ambient_light_intensity</code></td><td>Ambient light percentage.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="buttons"></a>
+<h2>7. Buttons</h2>
+
+<p><code>ev3dev2.button.Button</code> represents the six EV3 brick buttons.</p>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>UP</code>, <code>DOWN</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>ENTER</code>, <code>BACK</code></td><td>EV3 button key constants.</td></tr>
+<tr><td><code>on_up</code>, <code>on_down</code>, <code>on_left</code>, <code>on_right</code>, <code>on_enter</code>, <code>on_backspace</code></td><td>Event handlers called when the corresponding button changes state.</td></tr>
+<tr><td><code>on_change(changed_buttons)</code> (static)</td><td>Called by <code>process()</code> when any button state changes.</td></tr>
+<tr><td><code>buttons_pressed</code></td><td>List of names of currently pressed buttons.</td></tr>
+<tr><td><code>any()</code></td><td>Checks whether any button is pressed.</td></tr>
+<tr><td><code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>, <code>enter</code>, <code>backspace</code></td><td>Properties checking the corresponding button.</td></tr>
+<tr><td><code>check_buttons(buttons=[])</code></td><td>Checks whether pressed buttons exactly match the given list.</td></tr>
+<tr><td><code>evdev_device</code></td><td>Returns the corresponding evdev device object.</td></tr>
+<tr><td><code>process(new_state=None)</code></td><td>Checks current buttons and calls handlers when the state changes.</td></tr>
+<tr><td><code>process_forever()</code></td><td>Continuously processes button events.</td></tr>
+<tr><td><code>wait_for_pressed(buttons, timeout_ms=None)</code></td><td>Waits for buttons to be pressed.</td></tr>
+<tr><td><code>wait_for_released(buttons, timeout_ms=None)</code></td><td>Waits for buttons to be released.</td></tr>
+<tr><td><code>wait_for_bump(buttons, timeout_ms=None)</code></td><td>Waits for buttons to be pressed and then released.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="leds"></a>
+<h2>8. LEDs and power</h2>
+
+<h3>8.1 Led</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Property</th><th>Description</th></tr>
+<tr><td><code>max_brightness</code></td><td>Maximum allowable brightness.</td></tr>
+<tr><td><code>brightness</code> (read/write)</td><td>Brightness from 0 to <code>max_brightness</code>.</td></tr>
+<tr><td><code>brightness_pct</code></td><td>Brightness as a fraction of maximum brightness.</td></tr>
+<tr><td><code>triggers</code></td><td>Available kernel LED triggers.</td></tr>
+<tr><td><code>trigger</code> (read/write)</td><td>Current LED trigger.</td></tr>
+<tr><td><code>delay_on</code> (read/write)</td><td>Timer-trigger on time in milliseconds.</td></tr>
+<tr><td><code>delay_off</code> (read/write)</td><td>Timer-trigger off time in milliseconds.</td></tr>
+</table>
+
+<h3>8.2 Leds</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Method</th><th>Description</th></tr>
+<tr><td><code>set_color(group, color, pct=1)</code></td><td>Sets LEDs in a group to a named color or custom color tuple.</td></tr>
+<tr><td><code>set(group, **kwargs)</code></td><td>Sets attributes for every LED in a group.</td></tr>
+<tr><td><code>all_off()</code></td><td>Turns all LEDs off.</td></tr>
+<tr><td><code>reset()</code></td><td>Restores default LED colors.</td></tr>
+<tr><td><code>animate_stop()</code></td><td>Stops the current animation thread and waits for it to exit.</td></tr>
+<tr><td><code>animate_police_lights(color1, color2, group1='LEFT', group2='RIGHT', sleeptime=0.5, duration=5, block=True)</code></td><td>Alternates two groups between two colors.</td></tr>
+<tr><td><code>animate_flash(color, groups=('LEFT', 'RIGHT'), sleeptime=0.5, duration=5, block=True)</code></td><td>Flashes the selected groups.</td></tr>
+<tr><td><code>animate_cycle(colors, groups=('LEFT', 'RIGHT'), sleeptime=0.5, duration=5, block=True)</code></td><td>Cycles groups through a sequence of colors.</td></tr>
+<tr><td><code>animate_rainbow(group1='LEFT', group2='RIGHT', increment_by=0.1, sleeptime=0.1, duration=5, block=True)</code></td><td>Gradually fades between colors.</td></tr>
+</table>
+<p>EV3 groups are <code>LEFT</code> and <code>RIGHT</code>; EV3 colors are <code>BLACK</code>, <code>RED</code>, <code>GREEN</code>, <code>AMBER</code>, <code>ORANGE</code> and <code>YELLOW</code>. Other platforms provide their own groups and colors, including <code>LED1</code>/<code>LED2</code> on BrickPi and additional colors on PiStorms.</p>
+
+<h3>8.3 PowerSupply</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Property</th><th>Description</th></tr>
+<tr><td><code>measured_current</code></td><td>Current in microamps.</td></tr>
+<tr><td><code>measured_voltage</code></td><td>Voltage in microvolts.</td></tr>
+<tr><td><code>measured_amps</code></td><td>Current in amps.</td></tr>
+<tr><td><code>measured_volts</code></td><td>Voltage in volts.</td></tr>
+<tr><td><code>max_voltage</code></td><td>Maximum design voltage in microvolts.</td></tr>
+<tr><td><code>min_voltage</code></td><td>Minimum design voltage in microvolts.</td></tr>
+<tr><td><code>technology</code></td><td>Battery technology.</td></tr>
+<tr><td><code>type</code></td><td>Power-supply type.</td></tr>
+</table>
+<p><code>PowerSupply</code> inherits the <code>Device</code> API and uses the built-in <code>legoev3-battery</code> when no address is given.</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="sounddisplay"></a>
+<h2>9. Sound, display and console</h2>
+
+<h3>9.1 Sound</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Constants</th><th>Methods</th></tr>
+<tr><td><code>PLAY_WAIT_FOR_COMPLETE = 0</code>, <code>PLAY_NO_WAIT_FOR_COMPLETE = 1</code>, <code>PLAY_LOOP = 2</code></td><td><code>beep(args='', play_type=0)</code>, <code>tone(*args, play_type=0)</code>, <code>play_tone(frequency, duration, delay=0.0, volume=100, play_type=0)</code>, <code>play_note(note, duration, volume=100, play_type=0)</code>, <code>play_file(wav_file, volume=100, play_type=0)</code>, <code>speak(text, espeak_opts='-a 200 -s 130', volume=100, play_type=0)</code>, <code>set_volume(pct, channel=None)</code>, <code>get_volume(channel=None)</code>, <code>play_song(song, tempo=120, delay=0.05)</code></td></tr>
+</table>
+<p><code>tone()</code> plays a sequence of frequency/duration/delay tuples. <code>play_tone()</code> plays one tone, <code>play_note()</code> plays a named note and <code>play_song()</code> accepts conventional note names and durations.</p>
+
+<h3>9.2 Display</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>fid</code>, <code>fix_info</code>, <code>var_info</code>, <code>mmap</code></td><td>Framebuffer descriptor, fixed screen information, variable screen information and mapped memory inherited from <code>FbMem</code>.</td></tr>
+<tr><td><code>__str__()</code></td><td>Returns the display description.</td></tr>
+<tr><td><code>xres</code>, <code>yres</code>, <code>shape</code></td><td>Horizontal resolution, vertical resolution and screen dimensions.</td></tr>
+<tr><td><code>draw</code></td><td>PIL <code>ImageDraw.Draw</code> handle for the screen.</td></tr>
+<tr><td><code>image</code></td><td>PIL image backing the screen.</td></tr>
+<tr><td><code>clear()</code></td><td>Clears the screen.</td></tr>
+<tr><td><code>update()</code></td><td>Applies pending changes to the physical display.</td></tr>
+<tr><td><code>line(clear_screen=True, x1=10, y1=10, x2=50, y2=50, line_color='black', width=1)</code></td><td>Draws a line.</td></tr>
+<tr><td><code>circle(clear_screen=True, x=50, y=50, radius=40, fill_color='black', outline_color='black')</code></td><td>Draws a circle.</td></tr>
+<tr><td><code>rectangle(clear_screen=True, x1=10, y1=10, x2=80, y2=40, fill_color='black', outline_color='black')</code></td><td>Draws a rectangle.</td></tr>
+<tr><td><code>point(clear_screen=True, x=10, y=10, point_color='black')</code></td><td>Draws one pixel.</td></tr>
+<tr><td><code>text_pixels(text, clear_screen=True, x=0, y=0, text_color='black', font=None)</code></td><td>Draws text at a pixel position.</td></tr>
+<tr><td><code>text_grid(text, clear_screen=True, x=0, y=0, text_color='black', font=None)</code></td><td>Draws text at a grid position.</td></tr>
+<tr><td><code>image_filename(filename, clear_screen=True, x1=0, y1=0, x2=None, y2=None)</code></td><td>Pastes an image file onto the screen.</td></tr>
+<tr><td><code>reset_screen()</code></td><td>Clears the screen and immediately updates it.</td></tr>
+</table>
+<p>Display grid constants are <code>GRID_COLUMNS = 22</code>, <code>GRID_COLUMN_PIXELS = 8</code>, <code>GRID_ROWS = 12</code> and <code>GRID_ROW_PIXELS = 10</code>. The class inherits <code>FbMem</code>.</p>
+<p>Font helpers are <code>ev3dev2.fonts.available()</code> and <code>ev3dev2.fonts.load(name)</code>.</p>
+
+<h3>9.3 Console</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Name</th><th>Description</th></tr>
+<tr><td><code>columns</code>, <code>rows</code></td><td>Number of console columns and rows supported by the current font.</td></tr>
+<tr><td><code>echo</code> (read/write)</td><td>Enables or disables console echo.</td></tr>
+<tr><td><code>cursor</code> (read/write)</td><td>Shows or hides the console cursor.</td></tr>
+<tr><td><code>text_at(text, column=1, row=1, reset_console=False, inverse=False, alignment='L')</code></td><td>Displays text at a one-based console position with optional reset, inverse video and left/center/right alignment.</td></tr>
+<tr><td><code>set_font(font='Lat15-TerminusBold24x12', reset_console=True)</code></td><td>Changes the console font and optionally resets the console.</td></tr>
+<tr><td><code>clear_to_eol(column=None, row=None)</code></td><td>Clears to the end of a line.</td></tr>
+<tr><td><code>reset_console()</code></td><td>Clears the console and moves the cursor to 1,1.</td></tr>
+</table>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="portswheels"></a>
+<h2>10. Ports and wheels</h2>
+
+<h3>10.1 LegoPort</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="42%">Property</th><th>Description</th></tr>
+<tr><td><code>address</code></td><td>Port name.</td></tr>
+<tr><td><code>driver_name</code></td><td>Port driver name.</td></tr>
+<tr><td><code>modes</code></td><td>Available port modes.</td></tr>
+<tr><td><code>mode</code> (read/write)</td><td>Current port mode; writing selects a mode.</td></tr>
+<tr><td><code>set_device</code> (write-only)</td><td>Loads a specific device driver for modes that support it.</td></tr>
+<tr><td><code>status</code></td><td>Port status, often the mode or <code>no-device</code>/<code>error</code> in auto mode.</td></tr>
+</table>
+<p><code>LegoPort</code> inherits the <code>Device</code> API. It is mainly needed for manual port configuration on BrickPi; most EV3 users can ignore it.</p>
+
+<h3>10.2 Port names</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Type</th><th>Constants</th></tr>
+<tr><td>Outputs on all platforms</td><td><code>ev3dev2.motor.OUTPUT_A</code>, <code>OUTPUT_B</code>, <code>OUTPUT_C</code>, <code>OUTPUT_D</code></td></tr>
+<tr><td>Inputs on all platforms</td><td><code>ev3dev2.sensor.INPUT_1</code>, <code>INPUT_2</code>, <code>INPUT_3</code>, <code>INPUT_4</code></td></tr>
+<tr><td>BrickPi3 expansion</td><td><code>OUTPUT_E</code> through <code>OUTPUT_P</code> and <code>INPUT_5</code> through <code>INPUT_16</code></td></tr>
+</table>
+
+<h3>10.3 Wheels</h3>
+<table class="api" width="100%" border="1" cellspacing="0" cellpadding="6">
+<tr><th width="32%">Class</th><th>Properties and values</th></tr>
+<tr><td><code>Wheel(diameter_mm, width_mm)</code></td><td><code>diameter_mm</code>, <code>width_mm</code>, <code>circumference_mm = diameter_mm * pi</code>, <code>radius_mm = diameter_mm / 2</code>.</td></tr>
+<tr><td><code>EV3Rim</code></td><td>Diameter 30 mm, width 20 mm; part 56145 in set 31313.</td></tr>
+<tr><td><code>EV3Tire</code></td><td>Diameter 43.2 mm, width 21 mm; part 44309 in set 31313.</td></tr>
+<tr><td><code>EV3EducationSetRim</code></td><td>Diameter 43 mm, width 26 mm; part 56908 in set 45544.</td></tr>
+<tr><td><code>EV3EducationSetTire</code></td><td>Diameter 56 mm, width 28 mm; part 41897 in set 45544.</td></tr>
+</table>
+<p>All wheel subclasses inherit the <code>Wheel</code> properties and add no additional public methods.</p>
+
+<p><a class="top" href="#top">&uarr; back to top</a></p>
+
+<!-- ======================================================================= -->
+<a name="examples"></a>
+<h2>11. Examples and notes</h2>
+
+<h3>11.1 Motor with units</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">Python</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">from</span> ev3dev2.motor <span class="kw">import</span> <span class="ty">LargeMotor</span>, <span class="cn">OUTPUT_A</span>, <span class="ty">SpeedRPM</span>
+
+motor = <span class="ty">LargeMotor</span>(<span class="cn">OUTPUT_A</span>)
+motor.<span class="fn">on_for_seconds</span>(<span class="ty">SpeedRPM</span>(<span class="num">200</span>), <span class="num">5</span>)</pre></td></tr>
+</table>
+
+<h3>11.2 Two-motor tank</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">Python</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">from</span> ev3dev2.motor <span class="kw">import</span> <span class="ty">MoveTank</span>, <span class="cn">OUTPUT_A</span>, <span class="cn">OUTPUT_B</span>, <span class="ty">SpeedPercent</span>
+
+tank = <span class="ty">MoveTank</span>(<span class="cn">OUTPUT_A</span>, <span class="cn">OUTPUT_B</span>)
+tank.<span class="fn">on_for_rotations</span>(<span class="ty">SpeedPercent</span>(<span class="num">50</span>), <span class="ty">SpeedPercent</span>(<span class="num">75</span>), <span class="num">10</span>)</pre></td></tr>
+</table>
+
+<h3>11.3 Touch sensor and LEDs</h3>
+<table class="codebox" width="100%" cellspacing="0" cellpadding="8">
+<tr><td class="codehead" bgcolor="#35373b">Python</td></tr>
+<tr><td class="code" bgcolor="#2b2d30"><pre><span class="kw">from</span> time <span class="kw">import</span> sleep
+<span class="kw">from</span> ev3dev2.sensor.lego <span class="kw">import</span> <span class="ty">TouchSensor</span>
+<span class="kw">from</span> ev3dev2.led <span class="kw">import</span> <span class="ty">Leds</span>
+
+touch = <span class="ty">TouchSensor</span>()
+leds = <span class="ty">Leds</span>()
+
+<span class="kw">while</span> <span class="kw">True</span>:
+    <span class="kw">if</span> touch.is_pressed:
+        leds.<span class="fn">set_color</span>(<span class="str">"LEFT"</span>, <span class="str">"GREEN"</span>)
+        leds.<span class="fn">set_color</span>(<span class="str">"RIGHT"</span>, <span class="str">"GREEN"</span>)
+    <span class="kw">else</span>:
+        leds.<span class="fn">set_color</span>(<span class="str">"LEFT"</span>, <span class="str">"RED"</span>)
+        leds.<span class="fn">set_color</span>(<span class="str">"RIGHT"</span>, <span class="str">"RED"</span>)
+    sleep(<span class="num">0.01</span>)</pre></td></tr>
+</table>
+
+<h3>11.4 API notes</h3>
+<ul>
+<li>Sensor values are often properties, so use <code>sensor.value</code> without parentheses; methods such as <code>wait_for_bump()</code> do use parentheses.</li>
+<li><code>block=True</code> makes the high-level motor methods wait for completion. <code>on()</code> is the exception and defaults to <code>block=False</code>.</li>
+<li><code>brake=True</code> selects active holding; <code>brake=False</code> selects coasting.</li>
+<li>Use <code>wait_until_not_moving()</code> when a program must wait for a movement to finish.</li>
+<li>Keep gyro sensors still during startup and calibration to reduce drift.</li>
+<li>Use <code>sleep()</code> in polling loops to avoid continuous full CPU usage.</li>
+<li>RemoteControl and BeaconSeeker from older library versions are not part of this v2 reference; infrared functionality is handled by <code>InfraredSensor</code>.</li>
+</ul>
+
+<hr>
+<p class="footer">ev3dev2 (Python) API reference &ndash; public hardware classes and their documented methods, properties and constants.</p>
+
+</body>
+</html>

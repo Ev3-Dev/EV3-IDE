@@ -23,7 +23,7 @@ class IDETitleBar(QWidget):
         self.is_running = False
 
         main_layout = QHBoxLayout(self)
-        main_layout.setContentsMargins(5, 0, 0, 0)
+        main_layout.setContentsMargins(7, 0, 0, 0)
         main_layout.setSpacing(10)
 
         self.ev3_frame = QFrame()
@@ -48,7 +48,8 @@ class IDETitleBar(QWidget):
         self.restore_icon = QIcon(resource_path("ui/icons/window_restore.svg"))
 
         # Toolbar
-        self.logo = QLabel("EV3")
+        self.logo = QLabel()
+        self.logo.setPixmap(QIcon(resource_path("ui/icons/ide_logo.svg")).pixmap(QSize(24, 24)))
 
         self.menu_button = QPushButton()
         self.menu_button.setObjectName("toolbar_menu_button")

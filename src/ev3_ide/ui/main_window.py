@@ -1,11 +1,11 @@
 import ctypes
 from ctypes import wintypes
-import posixpath
 
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget, QSplitter, QPushButton, QFrame
 from PySide6.QtCore import Qt, Signal, QPoint, QEvent, QTimer
-from PySide6.QtGui import QShortcut, QKeySequence
+from PySide6.QtGui import QIcon
 
+from core.resources import resource_path
 from ev3_ide.ui.widgets.toolbar import IDETitleBar
 from ev3_ide.ui.widgets.left_sidebar import LeftSidebar
 from ev3_ide.ui.widgets.editor_tabs import EditorTabs
@@ -82,6 +82,7 @@ class MainWindow(QMainWindow):
     def __init__(self, app, theme_manager):
         super().__init__()
         self.setObjectName("main_window")
+        self.setWindowIcon(QIcon(resource_path("ui/icons/ide_logo.svg")))
         self.setMinimumSize(700, 450)
 
         self.ev3_connected = False
