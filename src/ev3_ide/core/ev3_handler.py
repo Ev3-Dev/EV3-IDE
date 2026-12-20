@@ -190,8 +190,20 @@ class ProcessWorker(QObject):
 
 
 class Compiler:
+    @staticmethod
+    def _log(command, result):
+        log_dir = os.path.join(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()), "EV3-IDE")
+        os.makedirs(log_dir, exist_ok=True)
+        with open(os.path.join(log_dir, "compile.log"), "a", encoding="utf-8", errors="replace") as f:
+            f.write("=" * 70 + "\n")
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
+            f.write("command: " + subprocess.list2cmdline(command) + "\n")
+            f.write(f"returncode: {result.returncode}\n")
+            f.write("--- stdout ---\n" + result.stdout + "\n")
+            f.write("--- stderr ---\n" + result.stderr + "\n")
+
     def compile(self, source_path, output_path):
-        compiler_exe = resource_path("core/compiler/toolchain/bin/arm-unknown-linux-gnueabi-g++.exe")
+        compiler_exe = os.path.normpath(resource_path("core/compiler/toolchain/bin/arm-unknown-linux-gnueabi-g++.exe"))
         env = os.environ.copy()
         env["PATH"] = os.path.dirname(compiler_exe) + os.pathsep + env.get("PATH", "")
         include_dir = resource_path("core/compiler/sdk/include")
@@ -227,8 +239,13 @@ class Compiler:
             "-lgcc_eh",
             "-Wl,--end-group",
         ]
+        kwargs = {}
+        if os.name == "nt":
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
         try:
-            result = subprocess.run(command, env=env, capture_output=True, text=True)
+            result = subprocess.run(command, env=env, cwd=os.path.dirname(source_path), stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", **kwargs)
+            if result.returncode != 0:
+                self._log(command, result)
             return {"success": result.returncode == 0, "stdout": result.stdout, "stderr": result.stderr, "returncode": result.returncode}
         except Exception as e:
             return {"success": False, "stdout": "", "stderr": str(e), "returncode": -1}
@@ -560,7 +577,7 @@ class SFTPWorker(QObject):
             with tempfile.TemporaryDirectory() as temp_dir:
                 filename = posixpath.basename(remote_source_path)
                 local_source_path = os.path.join(temp_dir, filename)
-                local_output_path = os.path.join(temp_dir, os.path.splitext(filename)[0])
+                local_output_path = os.path.join(temp_dir, os.path.splitext(filename)[0] + ".out")
                 self.sftp.get(remote_source_path, local_source_path)
                 result = self.compiler.compile(local_source_path, local_output_path)
                 if result["stderr"]:

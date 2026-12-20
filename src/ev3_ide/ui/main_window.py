@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget, QSplitter, QPus
 from PySide6.QtCore import Qt, Signal, QPoint, QEvent, QTimer
 from PySide6.QtGui import QIcon
 
-from core.resources import resource_path
+from ev3_ide.core.resources import resource_path
 from ev3_ide.ui.widgets.toolbar import IDETitleBar
 from ev3_ide.ui.widgets.left_sidebar import LeftSidebar
 from ev3_ide.ui.widgets.editor_tabs import EditorTabs

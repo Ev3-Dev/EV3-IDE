@@ -1,6 +1,5 @@
-from PySide6.QtGui import QPainter, QColor, QRadialGradient
-from PySide6.QtWidgets import QStackedWidget, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStyleOption, QStyle
-from PySide6.QtCore import Qt, Signal, QPointF
+from PySide6.QtWidgets import QStackedWidget, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel
+from PySide6.QtCore import Qt, Signal
 
 
 class WelcomePage(QWidget):
