@@ -9,6 +9,7 @@ from core.resources import resource_path
 from ev3_ide.ui.widgets.toolbar import IDETitleBar
 from ev3_ide.ui.widgets.left_sidebar import LeftSidebar
 from ev3_ide.ui.widgets.editor_tabs import EditorTabs
+from ev3_ide.ui.widgets.editor_area import EditorArea
 from ev3_ide.ui.widgets.bottom_tabs import BottomTabs
 
 from ev3_ide.core.ev3_handler import EV3Handler
@@ -120,9 +121,13 @@ class MainWindow(QMainWindow):
         center_splitter.setHandleWidth(5)
         center_splitter.splitterMoved.connect(lambda pos, index: self.update_splitter_handle(center_splitter))
         self.editor_tabs = EditorTabs()
+        self.editor_area = EditorArea(self.editor_tabs)
+        self.editor_area.welcome_page.open_files_requested.connect(lambda: self.left_sidebar.dropdown.setCurrentIndex(0))
+        self.editor_area.welcome_page.open_ev3_state_requested.connect(lambda: self.left_sidebar.dropdown.setCurrentIndex(1))
+        self.editor_area.welcome_page.open_documentation_requested.connect(lambda: self.left_sidebar.dropdown.setCurrentIndex(2))
         self.bottom_tabs = BottomTabs()
         self.bottom_tabs.command_entered.connect(self.command_entered)
-        center_splitter.addWidget(self.editor_tabs)
+        center_splitter.addWidget(self.editor_area)
         center_splitter.addWidget(self.bottom_tabs)
         center_splitter.setSizes([600, 200])
         main_splitter.addWidget(center_splitter)

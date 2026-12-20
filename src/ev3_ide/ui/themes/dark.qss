@@ -247,6 +247,38 @@ QTextBrowser#documentation_browser {
     outline: none;
 }
 
+QWidget#welcome_page {
+    border: 1px solid #191a1c;
+    border-radius: 5px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1b2233, stop:0.5 #1e1e1e, stop:1 #26201a);
+}
+
+QLabel#welcome_title {
+    font-family: "Segoe UI";
+    font-size: 35pt;
+    font-weight: bold;
+    color: #d4d4d4;
+}
+
+QLabel#welcome_explanation {
+    font-family: "Segoe UI";
+    font-size: 10pt;
+    color: #d4d4d4;
+}
+
+QPushButton#ev3_files_button, QPushButton#ev3_state_button, QPushButton#documentation_button {
+    font-family: "Segoe UI";
+    font-size: 10pt;
+    color: #d4d4d4;
+    background-color: #19191c;
+    border: 1px solid #313133;
+    border-radius: 5px;
+}
+
+QPushButton#ev3_files_button:hover, QPushButton#ev3_state_button:hover, QPushButton#documentation_button:hover {
+    background-color: #26262b;
+}
+
 /* -------- Bottom-Tab-Leiste -------- */
 
 QTabWidget#bottom_tabs QTabBar {

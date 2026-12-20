@@ -102,31 +102,23 @@ class DocumentationTab(QWidget):
         pixel_y = event.pixelDelta().y()
         if angle_y == 0 and pixel_y == 0:
             return False
-
-        # Trackpads often provide pixelDelta; mouse wheels provide angleDelta.
         if pixel_y:
             distance = -float(pixel_y)
         else:
             distance = -(angle_y / 120.0) * self.WHEEL_STEP
-
         if not self._animating:
             self._position = float(self._scrollbar.value())
             self._target = self._position
-
         self._target = self._clamp(self._target + distance)
         if abs(self._target - self._position) < 0.01:
             return True
-
         self._animating = True
         if not self._scroll_timer.isActive():
             self._scroll_timer.start()
         return True
 
     def _clamp(self, value):
-        return max(
-            float(self._scrollbar.minimum()),
-            min(float(self._scrollbar.maximum()), value),
-        )
+        return max(float(self._scrollbar.minimum()), min(float(self._scrollbar.maximum()), value),)
 
     def _scroll_tick(self):
         remaining = self._target - self._position
@@ -135,26 +127,19 @@ class DocumentationTab(QWidget):
             self._set_scroll_value()
             self._stop_scroll()
             return
-
         step = remaining * self.SMOOTHING
         if step > self.MAX_STEP:
             step = self.MAX_STEP
         elif step < -self.MAX_STEP:
             step = -self.MAX_STEP
-
         self._position += step
         self._set_scroll_value()
 
     def _set_scroll_value(self):
         value = int(round(self._position))
-        value = max(
-            self._scrollbar.minimum(),
-            min(self._scrollbar.maximum(), value),
-        )
+        value = max(self._scrollbar.minimum(), min(self._scrollbar.maximum(), value),)
         if value == self._scrollbar.value():
             return
-
-        # Prevent valueChanged from being mistaken for a manual scrollbar move.
         self._setting_value = True
         try:
             self._scrollbar.setValue(value)
@@ -171,7 +156,6 @@ class DocumentationTab(QWidget):
     def _on_value_changed(self, value):
         if self._setting_value:
             return
-        # A real scrollbar/keyboard change cancels an running animation.
         if self._animating:
             self._stop_scroll(sync=False)
         self._position = float(value)
@@ -189,6 +173,7 @@ class DocumentationTab(QWidget):
 
 class EditorTabs(QTabWidget):
     save_requested = Signal(str, str)
+    tab_count_changed = Signal(int)
 
     def __init__(self):
         super().__init__()
@@ -423,3 +408,11 @@ class EditorTabs(QTabWidget):
 
     def _close_tab(self, index):
         self.removeTab(index)
+
+    def tabInserted(self, index):
+        super().tabInserted(index)
+        self.tab_count_changed.emit(self.count())
+
+    def tabRemoved(self, index):
+        super().tabRemoved(index)
+        self.tab_count_changed.emit(self.count())
